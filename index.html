@@ -1,0 +1,3807 @@
+<!doctype html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>오답노트 자동 맞춤 인쇄 (체험판)</title>
+<style>
+:root{
+  --ground:#F6F7F9; --card:#FFFFFF; --fill:#F3F4F6; --track:#E1E4E9;
+  --text:#111214; --quiet:#6B7078; --faint:#9AA0A8;
+  --key:#000000; --on-key:#FFFFFF;
+  --amber:#8A5200; --amber-bg:#FCF0DB;
+  --red:#B42318;
+  --knob-off:#FFFFFF;
+  --sheet-edge:rgb(0 0 0 / .10);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#101114; --card:#1B1D22; --fill:rgb(255 255 255 / .07); --track:rgb(255 255 255 / .16);
+    --text:#F4F5F7; --quiet:#B6BAC4; --faint:#7E8490;
+    --key:#F4F5F7; --on-key:#111214;
+    --amber:#FFC46B; --amber-bg:rgb(255 180 60 / .15);
+    --red:#FF9182;
+    --knob-off:#C6CAD2;
+    --sheet-edge:rgb(255 255 255 / .16);
+  }
+}
+*{ box-sizing:border-box; }
+[hidden]{ display:none !important; }
+html{ -webkit-text-size-adjust:100%; }
+body{
+  margin:0; background:var(--ground); color:var(--text);
+  font-family:Pretendard, system-ui, sans-serif;
+  font-variant-numeric:tabular-nums;
+  font-size:15px; line-height:1.5;
+  word-break:keep-all; overflow-wrap:break-word;
+  -webkit-tap-highlight-color:transparent;
+}
+button{ font:inherit; color:inherit; cursor:pointer; border:0; background:none; padding:0; }
+button:disabled{ cursor:default; }
+h1,h2,p{ margin:0; }
+:focus-visible{ outline:2px solid var(--key); outline-offset:2px; }
+@media (prefers-reduced-motion: reduce){ *{ transition:none !important; scroll-behavior:auto !important; } }
+
+/* ---- page frame ---- */
+.wrap{
+  max-width:760px; margin:0 auto;
+  padding:calc(18px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));
+  display:flex; flex-direction:column; gap:14px;
+}
+.top{ padding:4px 4px 2px; }
+.top h1{ font-size:24px; line-height:1.25; font-weight:800; letter-spacing:-0.02em; text-wrap:balance; }
+.top .sub{ margin-top:6px; font-size:13.5px; color:var(--quiet); }
+.card{ background:var(--card); border-radius:20px; padding:16px; min-width:0; }
+.card > * + *{ margin-top:14px; }
+.card h2{ font-size:16px; font-weight:700; letter-spacing:-0.01em; }
+.row-between{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 10px; }
+.headGroup{ display:flex; align-items:baseline; gap:8px; min-width:0; white-space:nowrap; }
+.quiet{ color:var(--quiet); font-size:13px; white-space:nowrap; }
+.hint{ font-size:12.5px; color:var(--quiet); line-height:1.45; }
+
+/* ---- buttons / chips / pills ---- */
+.btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  min-height:48px; padding:0 18px; border-radius:12px;
+  font-size:15px; font-weight:600; letter-spacing:-0.01em;
+  transition:transform 120ms ease-out, opacity 120ms ease-out, background 140ms ease-out;
+}
+.btn:active:not(:disabled){ transform:scale(.97); }
+.btn.key{ background:var(--key); color:var(--on-key); }
+.btn.fill{ background:var(--fill); color:var(--text); }
+.btn:disabled{ opacity:.38; }
+.btn.block{ width:100%; }
+.btnRow{ display:flex; flex-wrap:wrap; gap:8px; }
+.btnRow .btn{ flex:1 1 140px; }
+
+.pill{
+  flex:0 0 auto; min-height:44px; padding:0 14px; border-radius:999px;
+  background:var(--fill); color:var(--text); font-size:14px; white-space:nowrap;
+  transition:transform 120ms ease-out, background 140ms ease-out, color 140ms ease-out;
+}
+.pill:active{ transform:scale(.97); }
+.pill[aria-pressed="true"]{ background:var(--key); color:var(--on-key); font-weight:600; }
+
+.chip{
+  display:inline-flex; align-items:center; justify-content:center;
+  min-height:44px; padding:0 13px; border-radius:999px;
+  background:var(--fill); color:var(--text); font-size:13px; font-weight:500; white-space:nowrap;
+  transition:transform 120ms ease-out, background 140ms ease-out, color 140ms ease-out;
+}
+.chip:active{ transform:scale(.97); }
+.chip.danger{ color:var(--red); }
+.chip[aria-pressed="true"]{ background:var(--key); color:var(--on-key); font-weight:600; }
+.chip:disabled{ opacity:.35; }
+
+.pills-scroll{
+  display:flex; gap:8px; overflow-x:auto; padding:2px 2px 4px; margin:-2px -2px -4px;
+  scrollbar-width:none; -webkit-overflow-scrolling:touch;
+}
+.pills-scroll::-webkit-scrollbar{ display:none; }
+
+.modes{ display:flex; flex-direction:column; gap:6px; }
+.modeBtn{
+  display:flex; align-items:center; width:100%; min-height:52px; padding:8px 14px;
+  border-radius:14px; background:var(--fill); color:var(--text); text-align:left;
+  transition:transform 120ms ease-out, background 140ms ease-out, color 140ms ease-out;
+}
+.modeBtn:active{ transform:scale(.99); }
+.modeBtn .mText{ display:flex; flex-direction:column; gap:1px; min-width:0; }
+.modeBtn .mName{ font-size:14.5px; font-weight:600; letter-spacing:-0.01em; }
+.modeBtn .mSub{ font-size:12px; color:var(--quiet); font-weight:400; }
+.modeBtn[aria-pressed="true"]{ background:var(--key); color:var(--on-key); }
+.modeBtn[aria-pressed="true"] .mSub{ color:inherit; opacity:.76; }
+#punchToggle{ margin-top:8px; }
+#duplexToggle{ margin-top:8px; }
+#duplexHint{ margin-top:6px; }
+#footDateToggle{ margin-top:8px; }
+.spreadRow{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:4px; }
+.spreadRow .hint{ flex:1 1 100%; }
+
+/* ---- settings fields ---- */
+.label{ display:block; font-size:13px; color:var(--quiet); margin-bottom:8px; }
+.field + .field{ margin-top:14px; }
+.customRow{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:10px; }
+.customLabel{ font-size:14px; }
+.inputWrap{
+  display:flex; align-items:center; gap:6px; background:var(--fill);
+  border-radius:12px; padding:0 12px; height:44px;
+}
+.inputWrap:focus-within{ outline:2px solid var(--key); outline-offset:2px; }
+.inputWrap input{
+  width:64px; height:40px; border:0; background:transparent; color:var(--text);
+  font:inherit; font-size:16px; text-align:right; font-variant-numeric:tabular-nums;
+}
+.inputWrap input:focus{ outline:none; }
+.inputWrap .unit{ font-size:13px; color:var(--quiet); }
+input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
+input[type=number]::-webkit-inner-spin-button,
+input[type=number]::-webkit-outer-spin-button{ -webkit-appearance:none; margin:0; }
+
+.seg{ display:grid; grid-template-columns:repeat(3, 1fr); gap:3px; background:var(--fill); border-radius:999px; padding:3px; }
+.seg button{
+  min-height:44px; border-radius:999px; font-size:14px; font-weight:500; color:var(--text);
+  white-space:nowrap; transition:background 140ms ease-out, color 140ms ease-out, transform 120ms ease-out;
+}
+.seg button:active{ transform:scale(.97); }
+.seg button[aria-pressed="true"]{ background:var(--key); color:var(--on-key); font-weight:600; }
+
+.sliderRow{ display:flex; align-items:center; gap:10px; }
+.sliderRow label{ flex:0 0 auto; width:32px; font-size:13px; color:var(--quiet); }
+.sliderRow output{ flex:0 0 auto; width:34px; text-align:right; font-size:14px; font-weight:600; }
+input[type=range]{
+  --p:50%;
+  flex:1 1 auto; min-width:0; height:44px; margin:0; background:transparent;
+  -webkit-appearance:none; appearance:none; cursor:pointer;
+}
+input[type=range]:focus{ outline:none; }
+input[type=range]:focus-visible{ outline:2px solid var(--key); outline-offset:2px; border-radius:999px; }
+input[type=range]::-webkit-slider-runnable-track{
+  height:6px; border-radius:999px;
+  background:linear-gradient(to right, var(--key) var(--p), var(--track) var(--p));
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none; width:26px; height:26px; margin-top:-10px;
+  border-radius:50%; background:var(--key); box-shadow:0 0 0 3px var(--card);
+}
+input[type=range]::-moz-range-track{ height:6px; border-radius:999px; background:var(--track); }
+input[type=range]::-moz-range-progress{ height:6px; border-radius:999px; background:var(--key); }
+input[type=range]::-moz-range-thumb{ width:26px; height:26px; border:0; border-radius:50%; background:var(--key); }
+.sliderEnds{ display:flex; justify-content:space-between; padding:0 44px 0 42px; margin-top:-6px; font-size:11.5px; color:var(--faint); }
+
+.toggles{ display:flex; flex-direction:column; gap:2px; }
+.switchRow{
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  width:100%; min-height:48px; text-align:left; font-size:15px;
+}
+.switchRow .swText{ display:flex; flex-direction:column; gap:1px; min-width:0; }
+.switchRow .swSub{ font-size:12px; color:var(--quiet); font-weight:400; }
+.swTrack{
+  flex:0 0 auto; position:relative; width:48px; height:28px; border-radius:999px;
+  background:var(--track); transition:background 140ms ease-out;
+}
+.swTrack::after{
+  content:""; position:absolute; top:3px; left:3px; width:22px; height:22px;
+  border-radius:50%; background:var(--knob-off);
+  transition:transform 140ms ease-out, background 140ms ease-out;
+}
+.switchRow[aria-checked="true"] .swTrack{ background:var(--key); }
+.switchRow[aria-checked="true"] .swTrack::after{ transform:translateX(20px); background:var(--on-key); }
+
+/* ---- preview ---- */
+.carousel{
+  display:flex; gap:12px; overflow-x:auto; scroll-snap-type:x mandatory;
+  scrollbar-width:none; -webkit-overflow-scrolling:touch; border-radius:12px;
+}
+.carousel::-webkit-scrollbar{ display:none; }
+.slide{ flex:0 0 100%; min-width:0; scroll-snap-align:center; }
+.pageCanvas{
+  display:block; width:100%; height:auto; background:#FFFFFF;
+  border-radius:8px; outline:1px solid var(--sheet-edge); outline-offset:-1px;
+}
+.pager{ display:flex; align-items:center; gap:2px; flex:0 0 auto; }
+.pager button{
+  width:44px; height:44px; border-radius:999px; background:var(--fill);
+  display:grid; place-items:center; font-size:20px; line-height:1; color:var(--text);
+  transition:transform 120ms ease-out, opacity 120ms ease-out;
+}
+.pager button:active:not(:disabled){ transform:scale(.97); }
+.pager button:disabled{ opacity:.3; }
+#pagePos{ min-width:44px; text-align:center; font-size:13px; color:var(--quiet); }
+.exports{ display:flex; flex-direction:column; gap:8px; }
+.exports .btn{ width:100%; }
+#exportStatus{ text-align:center; }
+
+/* ---- problem list ---- */
+.items{ display:flex; flex-direction:column; gap:18px; }
+.item{ min-width:0; }
+.itemMain{ display:flex; gap:12px; align-items:flex-start; }
+.thumbBox{
+  flex:0 0 96px; width:96px; height:76px; display:flex; align-items:center; justify-content:center;
+  background:var(--fill); border-radius:12px; overflow:hidden;
+}
+button.thumbBox{ padding:0; border:0; cursor:pointer; transition:transform 120ms ease-out; }
+button.thumbBox:active{ transform:scale(.96); }
+.thumb{ display:block; border-radius:5px; background:#FFFFFF; }
+.itemInfo{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:4px; padding-top:2px; }
+.itemTitle{ display:flex; align-items:baseline; gap:8px; min-width:0; }
+.iName{ font-size:15px; font-weight:600; flex:0 0 auto; }
+.iSub{ font-size:12px; color:var(--quiet); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+.itemMeta{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-height:24px; }
+.iDim{ font-size:12.5px; }
+.warn{
+  display:inline-flex; align-items:center; padding:2px 9px; border-radius:999px;
+  background:var(--amber-bg); color:var(--amber); font-size:12px; font-weight:600; line-height:1.5;
+}
+.tag{
+  display:inline-flex; align-items:center; padding:2px 9px; border-radius:999px;
+  background:var(--fill); color:var(--quiet); font-size:12px; font-weight:600; line-height:1.5;
+}
+/* per-problem layout picker (오답노트 완성 · 1장 1문제) */
+.layoutRow{ display:flex; align-items:center; gap:8px; margin-top:10px; min-width:0; }
+.layoutRow .layoutLab{ flex:0 0 auto; font-size:12px; color:var(--quiet); }
+.layoutSeg{ flex:1 1 auto; min-width:0; grid-template-columns:repeat(4, 1fr); }
+.layoutSeg button{ padding:0 4px; font-size:12.5px; letter-spacing:-0.02em; }
+/* punch spacing switch (3공 108mm / 2공 80mm) */
+.punchTypeRow{ display:flex; align-items:center; gap:8px; margin-top:8px; min-width:0; }
+.punchTypeRow .layoutLab{ flex:0 0 auto; font-size:12px; color:var(--quiet); }
+.punchSeg{ flex:1 1 auto; min-width:0; grid-template-columns:repeat(2, 1fr); }
+.punchSeg button{ padding:0 4px; font-size:12.5px; letter-spacing:-0.01em; }
+/* problem alignment (가운데 / 위쪽 / 왼쪽 위 / 오른쪽 위) */
+.alignRow{ display:flex; align-items:center; gap:8px; margin-top:8px; min-width:0; }
+.alignRow .layoutLab{ flex:0 0 auto; font-size:12px; color:var(--quiet); }
+/* main 문제 정렬 row: target label on its own line so the 4 pills get the full width */
+#alignRow{ flex-direction:column; align-items:stretch; gap:4px; }
+#alignRow .alignTop{ display:flex; align-items:baseline; justify-content:space-between; gap:8px; min-width:0; }
+#alignRow .alignTop .layoutLab{ flex:1 1 auto; min-width:0; font-size:12px; color:var(--quiet); }
+#alignRow .alignTop .layoutLab.scoped{ color:var(--amber); font-weight:600; }
+.alignSeg{ flex:1 1 auto; min-width:0; grid-template-columns:repeat(4, 1fr); }
+.alignSeg button{ padding:0 4px; font-size:12.5px; letter-spacing:-0.02em; }
+#alignHint{ margin-top:6px; }
+/* per-problem alignment row inside each problem card */
+.itemAlignRow{ margin-top:8px; }
+.alignHead{ flex:0 0 auto; display:flex; flex-direction:column; align-items:flex-start; min-width:36px; }
+.alignHead .alignState{ font-size:10.5px; line-height:1.3; color:var(--faint); }
+.alignResetRow{ display:flex; justify-content:flex-end; margin-top:2px; }
+.alignAllRow{ display:flex; justify-content:flex-end; margin-top:2px; }
+.alignAllRow .linkBtn{ font-size:12.5px; }
+/* current-preview-page scope badge (헤더 정보 · 문제 정렬) */
+.scopeBadge{
+  flex:0 0 auto; display:inline-flex; align-items:center; padding:3px 10px;
+  border-radius:999px; background:var(--fill); color:var(--text);
+  font-size:12px; font-weight:600; line-height:1.5; white-space:nowrap;
+}
+.scopeBadge.scoped{ background:var(--amber-bg); color:var(--amber); }
+#headerScopeResetRow{ margin-top:8px; }
+/* per-problem header cascade (헤더 이어받기) */
+.itemHeader{ margin-top:8px; min-width:0; }
+.hdrToggle{
+  display:flex; align-items:center; gap:8px; width:100%; min-height:44px;
+  padding:0 2px; text-align:left; border-radius:10px;
+}
+.hdrToggle:active{ opacity:.72; }
+.hdrLab{ flex:0 0 auto; font-size:12px; color:var(--quiet); }
+.hdrSummary{ flex:1 1 auto; min-width:0; font-size:13px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.hdrSummary.blank{ color:var(--quiet); font-weight:500; }
+.hdrBadge{
+  flex:0 0 auto; display:inline-flex; align-items:center; padding:2px 8px;
+  border-radius:999px; background:var(--fill); color:var(--quiet);
+  font-size:11.5px; font-weight:600; line-height:1.5; white-space:nowrap;
+}
+.hdrBadge.overridden{ background:var(--amber-bg); color:var(--amber); }
+.hdrChev{ flex:0 0 auto; width:16px; text-align:center; font-size:11px; color:var(--quiet); transition:transform 140ms ease-out; }
+.itemHeader.open .hdrChev{ transform:rotate(180deg); }
+.hdrPanel{
+  margin-top:2px; padding:12px; border-radius:14px; background:var(--fill);
+  display:flex; flex-direction:column; gap:10px; min-width:0;
+}
+.hdrField{ display:flex; flex-direction:column; gap:6px; min-width:0; }
+.hdrField .layoutLab{ font-size:12px; color:var(--quiet); }
+.hdrSubjScroll{ margin:0; padding:2px 0 4px; }
+.hdrPanel .textInput{ height:44px; background:var(--card); }
+.hdrPanel .hint{ font-size:12px; }
+.hdrResetRow{ display:flex; justify-content:flex-end; }
+.itemControls{ display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+
+/* ---- crop screen (iPhone Photos style) ---- */
+.cropScreen{
+  position:fixed; inset:0; z-index:80; background:#000000; color:#FFFFFF;
+  display:flex; flex-direction:column;
+  touch-action:none; user-select:none; -webkit-user-select:none;
+  overscroll-behavior:contain;
+}
+.cropScreen :focus-visible{ outline-color:#FFFFFF; }
+.cropTop{
+  flex:0 0 auto; display:grid; grid-template-columns:84px minmax(0, 1fr) 84px; align-items:center;
+  padding:calc(env(safe-area-inset-top) + 4px) 6px 2px;
+}
+.cropTop button{
+  min-height:44px; padding:0 10px; border-radius:12px; justify-self:start;
+  color:#FFFFFF; font-size:16px; font-weight:500;
+}
+.cropTop button:active{ opacity:.55; }
+.cropTop .cropTitle{
+  text-align:center; font-size:15px; font-weight:600;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.cropStage{ position:relative; flex:1 1 auto; min-height:0; overflow:hidden; }
+.cropFrame{ position:absolute; left:0; top:0; width:100px; height:100px; }
+.cropFrame canvas{ display:block; width:100%; height:100%; background:#FFFFFF; }
+.cropShade{ position:absolute; background:rgba(0, 0, 0, .58); pointer-events:none; }
+.cropBox{
+  position:absolute; left:0; top:0; width:100px; height:100px; box-sizing:border-box;
+  border:2px solid #FFFFFF; cursor:move; touch-action:none;
+  box-shadow:0 0 0 1px rgba(0, 0, 0, .55), inset 0 0 0 1px rgba(0, 0, 0, .28);
+}
+.cropGrid{
+  position:absolute; inset:0; pointer-events:none; opacity:0;
+  transition:opacity 170ms ease-out;
+  background:
+    linear-gradient(to right, transparent calc(33.333% - 1px), rgba(0,0,0,.40) calc(33.333% - 1px), rgba(0,0,0,.40) calc(33.333% + 1px), transparent calc(33.333% + 1px)),
+    linear-gradient(to right, transparent calc(66.667% - 1px), rgba(0,0,0,.40) calc(66.667% - 1px), rgba(0,0,0,.40) calc(66.667% + 1px), transparent calc(66.667% + 1px)),
+    linear-gradient(to bottom, transparent calc(33.333% - 1px), rgba(0,0,0,.40) calc(33.333% - 1px), rgba(0,0,0,.40) calc(33.333% + 1px), transparent calc(33.333% + 1px)),
+    linear-gradient(to bottom, transparent calc(66.667% - 1px), rgba(0,0,0,.40) calc(66.667% - 1px), rgba(0,0,0,.40) calc(66.667% + 1px), transparent calc(66.667% + 1px)),
+    linear-gradient(to right, transparent calc(33.333% - .5px), rgba(255,255,255,.9) calc(33.333% - .5px), rgba(255,255,255,.9) calc(33.333% + .5px), transparent calc(33.333% + .5px)),
+    linear-gradient(to right, transparent calc(66.667% - .5px), rgba(255,255,255,.9) calc(66.667% - .5px), rgba(255,255,255,.9) calc(66.667% + .5px), transparent calc(66.667% + .5px)),
+    linear-gradient(to bottom, transparent calc(33.333% - .5px), rgba(255,255,255,.9) calc(33.333% - .5px), rgba(255,255,255,.9) calc(33.333% + .5px), transparent calc(33.333% + .5px)),
+    linear-gradient(to bottom, transparent calc(66.667% - .5px), rgba(255,255,255,.9) calc(66.667% - .5px), rgba(255,255,255,.9) calc(66.667% + .5px), transparent calc(66.667% + .5px));
+}
+.cropBox.dragging .cropGrid{ opacity:1; }
+.cropHandle{ position:absolute; width:44px; height:44px; touch-action:none; }
+.cropHandle.corner::before{
+  content:""; position:absolute; width:24px; height:24px; box-sizing:border-box; pointer-events:none;
+  border:0 solid #FFFFFF;
+  filter:drop-shadow(0 0 1.2px rgba(0, 0, 0, .85)) drop-shadow(0 0 2px rgba(0, 0, 0, .35));
+}
+.cropHandle.nw{ left:-22px; top:-22px; cursor:nwse-resize; }
+.cropHandle.ne{ right:-22px; top:-22px; cursor:nesw-resize; }
+.cropHandle.sw{ left:-22px; bottom:-22px; cursor:nesw-resize; }
+.cropHandle.se{ right:-22px; bottom:-22px; cursor:nwse-resize; }
+.cropHandle.nw::before{ left:20px; top:20px; border-left-width:4px; border-top-width:4px; border-top-left-radius:3px; }
+.cropHandle.ne::before{ right:20px; top:20px; border-right-width:4px; border-top-width:4px; border-top-right-radius:3px; }
+.cropHandle.sw::before{ left:20px; bottom:20px; border-left-width:4px; border-bottom-width:4px; border-bottom-left-radius:3px; }
+.cropHandle.se::before{ right:20px; bottom:20px; border-right-width:4px; border-bottom-width:4px; border-bottom-right-radius:3px; }
+.cropHandle.n{ left:50%; margin-left:-22px; top:-22px; cursor:ns-resize; }
+.cropHandle.s{ left:50%; margin-left:-22px; bottom:-22px; cursor:ns-resize; }
+.cropHandle.w{ top:50%; margin-top:-22px; left:-22px; cursor:ew-resize; }
+.cropHandle.e{ top:50%; margin-top:-22px; right:-22px; cursor:ew-resize; }
+.cropHint{
+  flex:0 0 auto; margin:0; padding:6px 16px 0; text-align:center;
+  font-size:12.5px; line-height:1.4; color:rgba(255,255,255,.76);
+}
+.cropTools{ flex:0 0 auto; display:flex; justify-content:center; gap:8px; padding:8px 12px 2px; }
+.cropTool{
+  min-height:44px; padding:0 18px; border-radius:999px;
+  background:rgba(255,255,255,.15); color:#FFFFFF; font-size:14px; font-weight:600;
+  transition:transform 120ms ease-out, background 120ms ease-out;
+}
+.cropTool:active{ transform:scale(.96); background:rgba(255,255,255,.26); }
+.cropActions{
+  flex:0 0 auto; display:flex; gap:10px; align-items:center;
+  padding:8px 14px calc(12px + env(safe-area-inset-bottom));
+}
+.cropMore{
+  flex:1.35 1 0; min-height:50px; padding:0 12px; border-radius:14px;
+  background:rgba(255,255,255,.15); color:#FFFFFF; font-size:15px; font-weight:600;
+  white-space:nowrap; transition:transform 120ms ease-out, background 120ms ease-out;
+}
+.cropMore:active{ transform:scale(.97); background:rgba(255,255,255,.24); }
+.cropDone{
+  flex:1 1 0; min-height:50px; padding:0 12px; border-radius:14px;
+  background:#FFD60A; color:#111214; font-size:16px; font-weight:700;
+  transition:transform 120ms ease-out, filter 120ms ease-out;
+}
+.cropDone:active{ transform:scale(.97); filter:brightness(.94); }
+
+/* ---- trial badge (체험판) ---- */
+.planRow{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin-top:10px; }
+.trialBadge{
+  display:inline-flex; align-items:center; justify-content:center; min-height:30px; padding:0 13px;
+  border-radius:999px; background:var(--amber-bg); color:var(--amber);
+  font-size:12.5px; font-weight:700; letter-spacing:-0.01em; white-space:nowrap;
+}
+.trialNote{ font-size:12.5px; color:var(--quiet); line-height:1.45; }
+
+/* ---- footer ---- */
+.footWrap{ display:flex; flex-direction:column; gap:14px; }
+.foot{ padding:8px 4px 0; display:flex; flex-direction:column; align-items:center; gap:4px; text-align:center; }
+.linkBtn{
+  min-height:44px; padding:0 12px; font-size:13px; color:var(--quiet);
+  text-decoration:underline; text-underline-offset:3px;
+}
+.foot .hint{ max-width:420px; }
+
+
+/* ---- text inputs ---- */
+.textInput{
+  width:100%; height:48px; border:0; border-radius:12px; background:var(--fill);
+  padding:0 14px; color:var(--text); font:inherit; font-size:16px;
+}
+.textInput:focus{ outline:2px solid var(--key); outline-offset:0; }
+.srcRow{ display:flex; align-items:center; gap:8px; min-width:0; }
+.srcRow .textInput{ flex:1 1 auto; width:auto; min-width:0; }
+.srcRow .chip{ flex:0 0 auto; }
+#srcBlankBtn{ min-height:48px; padding:0 16px; font-size:14px; }
+
+/* ---- toast ---- */
+.toast{
+  position:fixed; left:50%; bottom:calc(22px + env(safe-area-inset-bottom)); z-index:95;
+  transform:translate(-50%, 10px); max-width:calc(100vw - 32px);
+  background:var(--text); color:var(--card); font-size:13.5px; font-weight:500;
+  padding:10px 16px; border-radius:999px; text-align:center;
+  opacity:0; pointer-events:none; transition:opacity 160ms ease-out, transform 160ms ease-out;
+}
+.toast.show{ opacity:1; transform:translate(-50%, 0); }
+.toast.on-dark{
+  background:#F4F5F7; color:#111214; bottom:calc(env(safe-area-inset-bottom) + 158px);
+}
+
+/* ---- wide layout ---- */
+@media (min-width:920px){
+  .wrap{
+    max-width:1120px;
+    display:grid; grid-template-columns:420px minmax(0, 1fr);
+    grid-template-areas:"top top" "add prev" "set prev" "list prev" "foot foot";
+    align-items:start; column-gap:18px; row-gap:14px;
+  }
+  .top{ grid-area:top; }
+  #cardAdd{ grid-area:add; }
+  #cardSet{ grid-area:set; }
+  #cardPrev{ grid-area:prev; }
+  #cardList{ grid-area:list; }
+  .footWrap{ grid-area:foot; }
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="top">
+    <h1>오답노트 자동 맞춤 인쇄</h1>
+    <p class="sub">문제 사진을 노트 칸 폭에 맞춰 깔끔하게 잘라 A4 한 장에 가지런히 담아요.</p>
+    <div class="planRow">
+      <span class="trialBadge">체험판</span>
+      <span class="trialNote">사진은 기기 안에서만 처리되어 외부로 전송되지 않습니다.</span>
+    </div>
+  </header>
+
+  <section class="card" id="cardAdd" aria-labelledby="hAdd">
+    <div class="row-between">
+      <h2 id="hAdd">문제 사진</h2>
+      <span class="quiet" id="countText">0개</span>
+    </div>
+    <div class="btnRow">
+      <button type="button" class="btn key" id="addBtn">사진 추가</button>
+      <button type="button" class="btn fill" id="sampleBtn">샘플 문제 2개</button>
+    </div>
+    <input type="file" id="fileInput" accept="image/*" multiple hidden>
+    <p class="hint">여러 장을 한 번에 고를 수 있어요. 회색 그림자와 배경은 자동으로 지워져요.</p>
+  </section>
+
+  <section class="card" id="cardSet" aria-labelledby="hSet">
+    <h2 id="hSet">인쇄 설정</h2>
+    <div class="field" id="presetField">
+      <div class="label" id="presetLabel">노트 칸 폭</div>
+      <div class="pills-scroll" id="presetPills" role="group" aria-labelledby="presetLabel"></div>
+      <div class="customRow" id="customRow" hidden>
+        <label class="customLabel" for="customMm">폭 직접 입력</label>
+        <div class="inputWrap"><input id="customMm" type="number" inputmode="numeric" min="50" max="190" step="1" value="68"><span class="unit">mm</span></div>
+      </div>
+      <p class="hint" style="margin-top:8px">우리 노트 기준 · 1칸 68mm(외곽 75mm) · 카드 전폭 186mm · 긴 문제는 2칸 확장(전폭 186mm)</p>
+    </div>
+    <div class="field">
+      <div class="label" id="filterLabel">스캔 필터</div>
+      <div class="seg" id="filterSeg" role="group" aria-labelledby="filterLabel">
+        <button type="button" data-f="scan" aria-pressed="true">스캔 흑백</button>
+        <button type="button" data-f="color" aria-pressed="false">선명 컬러</button>
+        <button type="button" data-f="original" aria-pressed="false">원본</button>
+      </div>
+    </div>
+    <div class="field">
+      <div class="sliderRow">
+        <label for="contrast">대비</label>
+        <input id="contrast" type="range" min="0" max="100" step="1" value="50">
+        <output id="contrastOut" for="contrast">50</output>
+      </div>
+      <div class="sliderEnds" aria-hidden="true"><span>옅게</span><span>진하게</span></div>
+    </div>
+    <div class="field toggles">
+      <button type="button" class="switchRow" id="cutToggle" role="switch" aria-checked="true">
+        <span class="swText"><span>절취 점선 표시</span><span class="swSub">자른 위치를 따라 그어요</span></span>
+        <span class="swTrack" aria-hidden="true"></span>
+      </button>
+      <button type="button" class="switchRow" id="reviewToggle" role="switch" aria-checked="true">
+        <span class="swText"><span>회독 체크 □1 □2 □3</span><span class="swSub">문제 위에 1·2·3회독 체크칸</span></span>
+        <span class="swTrack" aria-hidden="true"></span>
+      </button>
+    </div>
+  </section>
+
+  <section class="card" id="cardHeaderInfo" aria-labelledby="hHeaderInfo">
+    <div class="row-between">
+      <h2 id="hHeaderInfo">헤더 정보</h2>
+      <span class="scopeBadge" id="headerScope">모든 문제 기본값</span>
+    </div>
+    <div class="field" style="margin-top:10px">
+      <div class="label" id="subjectLabel">과목</div>
+      <div class="pills-scroll" id="subjectPills" role="group" aria-labelledby="subjectLabel"></div>
+    </div>
+    <div class="field">
+      <label class="label" for="sourceInput">시험명 · 문제집 이름</label>
+      <div class="srcRow">
+        <input class="textInput" id="sourceInput" type="text" maxlength="40" placeholder="예: 2026 9월 고2 모의고사 · 쎈 대수" autocomplete="off" spellcheck="false">
+        <button type="button" class="chip" id="srcBlankBtn" data-act="srcBlank" aria-pressed="false">빈칸</button>
+      </div>
+      <p class="hint" id="headerCascadeHint" style="margin-top:8px">처음 적은 헤더가 모든 문제에 이어져요 · 문제 카드의 헤더를 바꾸면 그 문제부터 아래 문제까지 이어서 바뀌어요.</p>
+      <div class="hdrResetRow" id="headerScopeResetRow" hidden>
+        <button type="button" class="chip" id="headerResetBtn">이 문제 헤더 초기화(이전 그대로)</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="cardPrev" aria-labelledby="hPrev">
+    <div class="row-between">
+      <div class="headGroup">
+        <h2 id="hPrev">A4 미리보기</h2>
+        <span class="quiet" id="pageCount">총 0장</span>
+      </div>
+      <div class="pager">
+        <button type="button" id="prevPage" aria-label="이전 쪽" disabled>‹</button>
+        <span id="pagePos">–</span>
+        <button type="button" id="nextPage" aria-label="다음 쪽" disabled>›</button>
+      </div>
+    </div>
+    <div class="carousel" id="carousel" aria-label="A4 페이지 미리보기"></div>
+    <p class="hint" id="sheetMeta">오답노트 완성 · 1장 1문제 · A4 세로</p>
+    <div class="field" id="outModeField">
+      <div class="label" id="outModeLabel">출력 방식</div>
+      <div class="modes" id="outModePills" role="group" aria-labelledby="outModeLabel">
+        <button type="button" class="modeBtn" data-out="complete1" aria-pressed="true"><span class="mText"><span class="mName">오답노트 완성 · 1장 1문제</span><span class="mSub">문제 아래 넓은 풀이칸 · A4 세로</span></span></button>
+        <button type="button" class="modeBtn" data-out="complete2" aria-pressed="false"><span class="mText"><span class="mName">오답노트 완성 · 1장 2문제 절취형</span><span class="mSub">가운데 절취선 · 문제 | 풀이 카드 2장</span></span></button>
+        <button type="button" class="modeBtn" data-out="stickers" aria-pressed="false"><span class="mText"><span class="mName">문제만 모아 인쇄 (풀칠용)</span><span class="mSub">노트 칸 폭(68mm · 186mm)에 잘라 붙이기</span></span></button>
+      </div>
+      <div class="alignRow" id="alignRow">
+        <div class="alignTop">
+          <span class="layoutLab" id="alignRowLabel">문제 정렬 · 기본값</span>
+        </div>
+        <div class="seg alignSeg" id="alignSeg" role="group" aria-label="문제 정렬">
+          <button type="button" data-align="center" aria-pressed="false">가운데</button>
+          <button type="button" data-align="top" aria-pressed="true">위쪽</button>
+          <button type="button" data-align="topleft" aria-pressed="false">왼쪽 위</button>
+          <button type="button" data-align="topright" aria-pressed="false">오른쪽 위</button>
+        </div>
+      </div>
+      <p class="hint" id="alignHint">여기서 고른 정렬이 기본값이 돼요 · 문제 카드에서 문제마다 따로 고를 수 있어요 · 남는 여백은 풀이 도트로 이어져요</p>
+      <div class="alignAllRow" id="alignAllRow" hidden>
+        <button type="button" class="linkBtn" id="alignAllBtn">모든 문제에 똑같이</button>
+      </div>
+      <button type="button" class="switchRow" id="punchToggle" role="switch" aria-checked="true">
+        <span class="swText"><span>바인더 타공 여백 18mm</span><span class="swSub" id="punchSub">타공 구멍이 문제·헤더를 가리지 않게 · 3공 표준 간격(108mm) 가이드</span></span>
+        <span class="swTrack" aria-hidden="true"></span>
+      </button>
+      <div class="punchTypeRow" id="punchTypeRow">
+        <span class="layoutLab">타공 규격</span>
+        <div class="seg punchSeg" id="punchTypeSeg" role="group" aria-label="타공 규격">
+          <button type="button" data-punch="3" aria-pressed="true">3공 108mm</button>
+          <button type="button" data-punch="2" aria-pressed="false">2공 80mm</button>
+        </div>
+      </div>
+      <button type="button" class="switchRow" id="duplexToggle" role="switch" aria-checked="true">
+        <span class="swText"><span>양면 인쇄 맞춤 (긴 쪽 넘김)</span><span class="swSub" id="duplexSub">홀수 쪽 왼쪽 · 짝수 쪽 오른쪽 타공으로 번갈아 배치 · PDF에 양면 인쇄(긴 쪽 넘김) 자동 설정</span></span>
+        <span class="swTrack" aria-hidden="true"></span>
+      </button>
+      <p class="hint" id="duplexHint">PC·아크로뱃은 양면 자동 선택 · 아이폰은 인쇄창에서 '양면'만 켜 주세요 · 2쪽 펼침은 자동으로 좌·우 마주 보게 정렬돼요</p>
+      <button type="button" class="switchRow" id="footDateToggle" role="switch" aria-checked="true">
+        <span class="swText"><span>푸터에 생성 날짜 표시</span><span class="swSub">쪽번호 대신 오른쪽 아래에 만든 날(YYYY.MM.DD) · 끄면 날짜 자리가 비어요</span></span>
+        <span class="swTrack" aria-hidden="true"></span>
+      </button>
+      <div class="spreadRow" id="spreadRow" hidden>
+        <p class="hint" id="spreadHint"></p>
+        <button type="button" class="chip" id="spreadAllBtn">긴 문제 모두 2쪽(좌·우)로</button>
+      </div>
+    </div>
+    <div class="exports">
+      <button type="button" class="btn key" id="pdfBtn" disabled>A4 PDF로 저장</button>
+      <button type="button" class="btn fill" id="pngBtn" disabled>이 쪽 PNG로 저장</button>
+      <p class="hint" id="exportStatus" role="status">문제 사진을 추가하면 A4 PDF로 저장할 수 있어요.</p>
+    </div>
+  </section>
+
+  <section class="card" id="cardList" aria-labelledby="hList" hidden>
+    <div class="row-between">
+      <h2 id="hList">문제</h2>
+      <span class="quiet" id="listCount">0개</span>
+    </div>
+    <div class="items" id="itemList"></div>
+  </section>
+
+  <div class="footWrap">
+    <footer class="foot">
+      <p class="hint">체험판 · 사진은 기기 안에서만 처리되어 외부로 전송되지 않습니다.</p>
+    </footer>
+  </div>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="cropScreen" id="cropScreen" hidden role="dialog" aria-modal="true" aria-labelledby="cropTitle">
+  <div class="cropTop">
+    <button type="button" id="cropCancel">취소</button>
+    <span class="cropTitle" id="cropTitle">자르기</span>
+    <span aria-hidden="true"></span>
+  </div>
+  <div class="cropStage" id="cropStage">
+    <div class="cropFrame" id="cropFrame">
+      <canvas id="cropImg" aria-hidden="true"></canvas>
+      <div class="cropShade" id="shadeT"></div>
+      <div class="cropShade" id="shadeB"></div>
+      <div class="cropShade" id="shadeL"></div>
+      <div class="cropShade" id="shadeR"></div>
+      <div class="cropBox" id="cropBox">
+        <div class="cropGrid" aria-hidden="true"></div>
+        <div class="cropHandle n" data-handle="n"></div>
+        <div class="cropHandle s" data-handle="s"></div>
+        <div class="cropHandle w" data-handle="w"></div>
+        <div class="cropHandle e" data-handle="e"></div>
+        <div class="cropHandle corner nw" data-handle="nw"></div>
+        <div class="cropHandle corner ne" data-handle="ne"></div>
+        <div class="cropHandle corner sw" data-handle="sw"></div>
+        <div class="cropHandle corner se" data-handle="se"></div>
+      </div>
+    </div>
+  </div>
+  <p class="cropHint" id="cropHint">손잡이를 끌어 영역을 맞추고, 상자 안쪽을 끌면 함께 움직여요</p>
+  <div class="cropTools">
+    <button type="button" class="cropTool" id="cropRotate">회전</button>
+    <button type="button" class="cropTool" id="cropAutoBtn">자동</button>
+    <button type="button" class="cropTool" id="cropFull">전체</button>
+  </div>
+  <div class="cropActions">
+    <button type="button" class="cropMore" id="cropAddMore">+ 다른 문제 추가</button>
+    <button type="button" class="cropDone" id="cropDone">완료</button>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* ============================================================
+   Constants
+============================================================ */
+var PAGE_W = 210, PAGE_H = 297, MARGIN = 8, GAP = 4;
+var CONTENT_W = PAGE_W - MARGIN * 2;   /* 194mm */
+var CONTENT_H = PAGE_H - MARGIN * 2;   /* 281mm */
+var HEADER_H = 5;                      /* review strip height (mm) */
+var WARN_TALL = 105;                   /* mm at column width */
+var WARN_SHORT = 34;
+var WARN_WIDE_ASPECT = 2.35;
+var DPI = 150;
+var PDF_W = 595.28, PDF_H = 841.89;    /* A4 in pt */
+var FONT = 'Pretendard, system-ui, sans-serif';
+var NOTE_FONT = "Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif";
+var PT2MM = 25.4 / 72;
+var MAX_ITEMS = 40;
+var MAX_PROC_SIDE = 1100;
+var EXPAND_W = 186;        /* 우리 노트 전폭 = 카드 전체 폭 527.28pt = 186mm */
+var MIN_CROP = 0.04;
+var FULL_CROP = { l:0, t:0, r:0, b:0 };
+
+/* 완성형 오답노트 색 (work/error-note-minimal/build.py 와 같은 팔레트) */
+var NC = {
+  navy:'#142642', navySoft:'#3A4A66', gray:'#7C8494', grayL:'#9AA3B2',
+  lineWarm:'#E6DFD2', lineCool:'#C8D0DB', lineField:'#AEB7C6', frame:'#D5DBE4',
+  terra:'#B85C3B', terraBg:'#FAEEE6', dotWarm:'#D6CFC1', dotCool:'#DADFE7', dotPrint:'#C9D0DA',
+  foot:'#5A6475'
+};
+
+var PRESETS = [
+  { id:'note-68',  name:'우리 노트 1칸',   mm:68,  label:'우리 노트 1칸 · 68mm' },
+  { id:'note-186', name:'우리 노트 전폭', mm:186, label:'우리 노트 전폭 · 186mm' },
+  { id:'b5-80',    name:'B5 2분할',       mm:80,  label:'B5 2분할 · 80mm' },
+  { id:'a4-95',    name:'A4 2분할',       mm:95,  label:'A4 2분할 · 95mm' },
+  { id:'th-77',    name:'열프린터 77mm',  mm:77,  label:'열프린터 77mm' },
+  { id:'th-50',    name:'열프린터 50mm',  mm:50,  label:'열프린터 50mm' },
+  { id:'custom',   name:'직접 입력',      mm:null, label:'직접 입력' }
+];
+
+var OUTPUT_MODES = ['complete1', 'complete2', 'stickers'];
+var SUBJECTS = ['', '국어', '수학', '영어', '사회', '과학', '한국사'];
+
+var KEYS = {
+  preset:'enf.preset', customMm:'enf.customMm', filter:'enf.filter',
+  contrast:'enf.contrast', cutlines:'enf.cutlines', review:'enf.review',
+  output:'enf.output', punch:'enf.punch', punchType:'enf.punchType', duplex:'enf.duplex', footDate:'enf.footDate',
+  subject:'enf.subject', sourceName:'enf.sourceName', align:'enf.align'
+};
+
+function $(sel, root){ return (root || document).querySelector(sel); }
+function $$(sel, root){ return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+function clamp(v, lo, hi){ return v < lo ? lo : (v > hi ? hi : v); }
+function fmtMm(n){ return String(Math.round(n)); }
+function esc(s){
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(ch){
+    return ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[ch];
+  });
+}
+function shorten(s, n){ s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+function yieldUI(){ return new Promise(function(r){ setTimeout(r, 0); }); }
+function debounce(fn, ms){
+  var t = 0;
+  return function(){ var args = arguments, ctx = this; clearTimeout(t); t = setTimeout(function(){ fn.apply(ctx, args); }, ms); };
+}
+
+/* ============================================================
+   State + localStorage preferences (read at load, write only on user action)
+============================================================ */
+var state = {
+  preset:'note-68', customMm:68, filter:'scan', contrast:50,
+  cutlines:true, review:true,
+  output:'complete1', punch:true, punchType:'3', duplex:true, footDate:true,
+  subject:'', sourceName:'', align:'top',
+  items:[], pageIndex:0
+};
+var uid = 0;
+var layout = { pages:[], metrics:new Map(), colW:80 };
+var currentSlides = [];
+
+function readPref(key){
+  try { return window.localStorage.getItem(key); } catch (e) { return null; }
+}
+function savePref(key, val){
+  try { window.localStorage.setItem(key, String(val)); } catch (e) {}
+}
+function removePref(key){
+  try { window.localStorage.removeItem(key); } catch (e) {}
+}
+var prefTimers = {};
+function savePrefDebounced(key, val, ms){
+  clearTimeout(prefTimers[key]);
+  prefTimers[key] = setTimeout(function(){ savePref(key, val); }, ms || 350);
+}
+function loadPrefs(){
+  var p = readPref(KEYS.preset);
+  if (p && PRESETS.some(function(x){ return x.id === p; })) state.preset = p;
+  var cm = parseFloat(readPref(KEYS.customMm));
+  if (isFinite(cm)) state.customMm = clamp(Math.round(cm), 50, 190);
+  var f = readPref(KEYS.filter);
+  if (f === 'scan' || f === 'color' || f === 'original') state.filter = f;
+  var c = parseFloat(readPref(KEYS.contrast));
+  if (isFinite(c)) state.contrast = clamp(Math.round(c), 0, 100);
+  var cl = readPref(KEYS.cutlines);
+  if (cl === '0' || cl === '1') state.cutlines = (cl === '1');
+  var rv = readPref(KEYS.review);
+  if (rv === '0' || rv === '1') state.review = (rv === '1');
+  var om = readPref(KEYS.output);
+  if (om && OUTPUT_MODES.indexOf(om) >= 0) state.output = om;
+  var pn = readPref(KEYS.punch);
+  if (pn === '0' || pn === '1') state.punch = (pn === '1');
+  var pt = readPref(KEYS.punchType);
+  if (pt === '2' || pt === '3') state.punchType = pt;
+  var dx = readPref(KEYS.duplex);
+  if (dx === '0' || dx === '1') state.duplex = (dx === '1');
+  var fd = readPref(KEYS.footDate);
+  if (fd === '0' || fd === '1') state.footDate = (fd === '1');
+  var sj = readPref(KEYS.subject);
+  if (sj != null && SUBJECTS.indexOf(sj) >= 0) state.subject = sj;
+  var sn = readPref(KEYS.sourceName);
+  if (typeof sn === 'string') state.sourceName = sn.slice(0, 40);
+  var al = readPref(KEYS.align);
+  if (al && ALIGN_MODES.indexOf(al) >= 0) state.align = al;
+}
+
+/* ============================================================
+   DOM refs
+============================================================ */
+var elCountText = $('#countText'), elListCount = $('#listCount');
+var addBtn = $('#addBtn'), sampleBtn = $('#sampleBtn'), fileInput = $('#fileInput');
+var presetPillsEl = $('#presetPills'), customRow = $('#customRow'), customInput = $('#customMm');
+var presetField = $('#presetField'), outModePillsEl = $('#outModePills');
+var punchToggle = $('#punchToggle'), punchSub = $('#punchSub'), punchTypeRow = $('#punchTypeRow'), punchTypeSeg = $('#punchTypeSeg'), spreadRow = $('#spreadRow'), spreadHint = $('#spreadHint'), spreadAllBtn = $('#spreadAllBtn');
+var duplexToggle = $('#duplexToggle'), duplexHint = $('#duplexHint');
+var footDateToggle = $('#footDateToggle');
+var cardHeaderInfo = $('#cardHeaderInfo'), subjectPillsEl = $('#subjectPills'), sourceInput = $('#sourceInput'), srcBlankBtn = $('#srcBlankBtn');
+var headerScopeEl = $('#headerScope'), headerCascadeHintEl = $('#headerCascadeHint'), headerScopeResetRow = $('#headerScopeResetRow'), headerResetBtn = $('#headerResetBtn');
+var alignRow = $('#alignRow'), alignSeg = $('#alignSeg'), alignHint = $('#alignHint');
+var alignRowLabel = $('#alignRowLabel'), alignAllRow = $('#alignAllRow'), alignAllBtn = $('#alignAllBtn');
+var filterSeg = $('#filterSeg');
+var contrastEl = $('#contrast'), contrastOut = $('#contrastOut');
+var cutToggle = $('#cutToggle'), reviewToggle = $('#reviewToggle');
+var carousel = $('#carousel');
+var pageCountEl = $('#pageCount'), pagePosEl = $('#pagePos');
+var prevPageBtn = $('#prevPage'), nextPageBtn = $('#nextPage');
+var sheetMetaEl = $('#sheetMeta');
+var pdfBtn = $('#pdfBtn'), pngBtn = $('#pngBtn'), exportStatus = $('#exportStatus');
+var cardListEl = $('#cardList'), itemListEl = $('#itemList');
+var toastEl = $('#toast');
+var cropScreenEl = $('#cropScreen'), cropStage = $('#cropStage'), cropFrame = $('#cropFrame');
+var cropImg = $('#cropImg'), cropBox = $('#cropBox'), cropTitle = $('#cropTitle');
+var shadeT = $('#shadeT'), shadeB = $('#shadeB'), shadeL = $('#shadeL'), shadeR = $('#shadeR');
+var cropCancelBtn = $('#cropCancel'), cropRotateBtn = $('#cropRotate'), cropAutoBtn = $('#cropAutoBtn'), cropFullBtn = $('#cropFull');
+var cropAddMoreBtn = $('#cropAddMore'), cropDoneBtn = $('#cropDone');
+
+/* ============================================================
+   Toast
+============================================================ */
+var toastTimer = 0;
+function toast(msg){
+  toastEl.textContent = msg;
+  toastEl.classList.toggle('on-dark', !cropScreenEl.hidden);
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ toastEl.classList.remove('show'); }, 2400);
+}
+
+/* ============================================================
+   Geometry: crop canvas with rotation (90° CW steps)
+============================================================ */
+function makeCropCanvas(src, W, H, rot, tiltDeg, crop, maxSide){
+  var rot90 = ((rot % 360) + 360) % 360;
+  var swapped = (rot90 % 180) !== 0;
+  var RW = swapped ? H : W;          /* upright dims after 90° steps */
+  var RH = swapped ? W : H;
+  var phi = (tiltDeg || 0) * Math.PI / 180;
+  var cf = Math.cos(phi), sf = Math.sin(phi);
+  /* deskewed full canvas dims (bounding box of the rotated upright image) */
+  var Wd = RW * Math.abs(cf) + RH * Math.abs(sf);
+  var Hd = RW * Math.abs(sf) + RH * Math.abs(cf);
+  var cxU = RW / 2, cyU = RH / 2, cxD = Wd / 2, cyD = Hd / 2;
+  var dx0 = crop.l * Wd, dy0 = crop.t * Hd;
+  var rw = Math.max(8, Wd * (1 - crop.l - crop.r));
+  var rh = Math.max(8, Hd * (1 - crop.t - crop.b));
+  var scale = Math.min(1, maxSide / Math.max(rw, rh));
+  var cw = Math.max(1, Math.round(rw * scale));
+  var ch = Math.max(1, Math.round(rh * scale));
+  var c = document.createElement('canvas');
+  c.width = cw; c.height = ch;
+  var ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, cw, ch);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
+  /* source pixel for a deskewed-canvas coordinate (u, v) */
+  function srcAt(u, v){
+    var xd = dx0 + u / scale, yd = dy0 + v / scale;
+    var xu = cxU + cf * (xd - cxD) + sf * (yd - cyD);
+    var yu = cyU - sf * (xd - cxD) + cf * (yd - cyD);
+    if (rot90 === 0) return [xu, yu];
+    if (rot90 === 90) return [yu, H - xu];
+    if (rot90 === 180) return [W - xu, H - yu];
+    return [W - yu, xu];
+  }
+  var P0 = srcAt(0, 0), Px = srcAt(1, 0), Py = srcAt(0, 1);
+  var m00 = Px[0] - P0[0], m01 = Py[0] - P0[0], m02 = P0[0];
+  var m10 = Px[1] - P0[1], m11 = Py[1] - P0[1], m12 = P0[1];
+  var det = m00 * m11 - m01 * m10;
+  if (Math.abs(det) < 1e-12) return c;
+  var a = m11 / det, cc = -m01 / det, e = -(m11 * m02 - m01 * m12) / det;
+  var b = -m10 / det, dd = m00 / det, f = (m10 * m02 - m00 * m12) / det;
+  ctx.setTransform(a, b, cc, dd, e, f);
+  ctx.drawImage(src, 0, 0);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  return c;
+}
+
+/* ============================================================
+   Filters
+============================================================ */
+function buildIntegral(g, w, h){
+  var I = new Uint32Array((w + 1) * (h + 1));
+  for (var y = 0; y < h; y++){
+    var row = 0, rb = (y + 1) * (w + 1), pb = y * (w + 1), off = y * w;
+    for (var x = 0; x < w; x++){
+      row += g[off + x];
+      I[rb + x + 1] = I[pb + x + 1] + row;
+    }
+  }
+  return I;
+}
+function boxSum(I, w, y0, y1, x0, x1){
+  var r0 = y0 * (w + 1), r1 = (y1 + 1) * (w + 1);
+  return I[r1 + x1 + 1] - I[r0 + x1 + 1] - I[r1 + x0] + I[r0 + x0];
+}
+
+/* 스캔 흑백: local white point → gray shadows vanish, ink turns crisp black */
+function applyScan(id, contrast){
+  var w = id.width, h = id.height, d = id.data, n = w * h;
+  var g = new Uint8Array(n), i, p;
+  for (i = 0, p = 0; i < n; i++, p += 4) g[i] = (d[p] * 77 + d[p + 1] * 150 + d[p + 2] * 29) >> 8;
+  var I = buildIntegral(g, w, h);
+  var r = Math.max(10, Math.round(Math.min(w, h) / 16));
+  var s = contrast / 100;
+  var low = 0.30 - 0.25 * s;
+  var high = low + 0.28;
+  var inv = 1 / (high - low);
+  for (var y = 0; y < h; y++){
+    var y0 = y - r < 0 ? 0 : y - r, y1 = y + r >= h ? h - 1 : y + r;
+    var cntY = y1 - y0 + 1, off = y * w;
+    for (var x = 0; x < w; x++){
+      var x0 = x - r < 0 ? 0 : x - r, x1 = x + r >= w ? w - 1 : x + r;
+      var sum = boxSum(I, w, y0, y1, x0, x1);
+      var bg = sum / (cntY * (x1 - x0 + 1));
+      p = (off + x) * 4;
+      if (bg < 20){ d[p] = d[p + 1] = d[p + 2] = 255; d[p + 3] = 255; continue; }
+      var ratio = g[off + x] / bg;
+      var t = (1 - ratio - low) * inv;
+      if (t <= 0){ d[p] = d[p + 1] = d[p + 2] = 255; }
+      else {
+        if (t > 1) t = 1;
+        t = Math.pow(t, 1.3);
+        var v = 255 * (1 - t);
+        d[p] = d[p + 1] = d[p + 2] = v;
+      }
+      d[p + 3] = 255;
+    }
+  }
+}
+
+/* 선명 컬러: normalize against local background, lift paper to white, keep colors */
+function applyColor(id, contrast){
+  var w = id.width, h = id.height, d = id.data, n = w * h;
+  var g = new Uint8Array(n), i, p;
+  for (i = 0, p = 0; i < n; i++, p += 4) g[i] = (d[p] * 77 + d[p + 1] * 150 + d[p + 2] * 29) >> 8;
+  var I = buildIntegral(g, w, h);
+  var r = Math.max(10, Math.round(Math.min(w, h) / 16));
+  var s = contrast / 100;
+  var wp = 240 - 55 * s;
+  var bp = 8;
+  var inv = 255 / (wp - bp);
+  for (var y = 0; y < h; y++){
+    var y0 = y - r < 0 ? 0 : y - r, y1 = y + r >= h ? h - 1 : y + r;
+    var cntY = y1 - y0 + 1, off = y * w;
+    for (var x = 0; x < w; x++){
+      var x0 = x - r < 0 ? 0 : x - r, x1 = x + r >= w ? w - 1 : x + r;
+      var bg = boxSum(I, w, y0, y1, x0, x1) / (cntY * (x1 - x0 + 1));
+      if (bg < 16) bg = 16;
+      var gain = 255 / bg;
+      p = (off + x) * 4;
+      for (var c = 0; c < 3; c++){
+        var v = (d[p + c] * gain - bp) * inv;
+        d[p + c] = v < 0 ? 0 : (v > 255 ? 255 : v);
+      }
+      d[p + 3] = 255;
+    }
+  }
+}
+
+/* Whiten solid dark blobs that lean in from the crop edge (desk corners, notebook edges) */
+function cleanupBorderBlobs(id){
+  var w = id.width, h = id.height, d = id.data, n = w * h;
+  var seen = new Uint8Array(n);
+  var stack = new Int32Array(n);
+  function lum(i){ var p = i * 4; return d[p] * 0.299 + d[p + 1] * 0.587 + d[p + 2] * 0.114; }
+  var seeds = [];
+  for (var x = 0; x < w; x++){ seeds.push(x); seeds.push((h - 1) * w + x); }
+  for (var y = 1; y < h - 1; y++){ seeds.push(y * w); seeds.push(y * w + w - 1); }
+  for (var s = 0; s < seeds.length; s++){
+    var seed = seeds[s];
+    if (seen[seed] || lum(seed) >= 120) continue;
+    var sp = 0;
+    stack[sp++] = seed; seen[seed] = 1;
+    var area = 0, bx0 = w, bx1 = 0, by0 = h, by1 = 0;
+    var pix = [];
+    while (sp){
+      var q = stack[--sp]; pix.push(q); area++;
+      var qx = q % w, qy = (q - qx) / w;
+      if (qx < bx0) bx0 = qx; if (qx > bx1) bx1 = qx;
+      if (qy < by0) by0 = qy; if (qy > by1) by1 = qy;
+      if (qx > 0){ var a = q - 1; if (!seen[a] && lum(a) < 120){ seen[a] = 1; stack[sp++] = a; } }
+      if (qx < w - 1){ var b = q + 1; if (!seen[b] && lum(b) < 120){ seen[b] = 1; stack[sp++] = b; } }
+      if (qy > 0){ var c2 = q - w; if (!seen[c2] && lum(c2) < 120){ seen[c2] = 1; stack[sp++] = c2; } }
+      if (qy < h - 1){ var e2 = q + w; if (!seen[e2] && lum(e2) < 120){ seen[e2] = 1; stack[sp++] = e2; } }
+    }
+    var bw = bx1 - bx0 + 1, bh = by1 - by0 + 1;
+    var fill = area / (bw * bh);
+    if (area >= 24 && fill >= 0.18){
+      for (var k = 0; k < pix.length; k++){ var p = pix[k] * 4; d[p] = d[p + 1] = d[p + 2] = 255; d[p + 3] = 255; }
+    }
+  }
+}
+
+/* ============================================================
+   Auto crop: find the printed problem block (adaptive ink + profiles)
+============================================================ */
+function buildInkMask(canvas){
+  var w = canvas.width, h = canvas.height;
+  var ctx = canvas.getContext('2d', { willReadFrequently: true });
+  var d = ctx.getImageData(0, 0, w, h).data;
+  var n = w * h, i, p, x, y;
+  var g = new Float32Array(n);
+  for (i = 0, p = 0; i < n; i++, p += 4) g[i] = d[p] * 0.299 + d[p + 1] * 0.587 + d[p + 2] * 0.114;
+  var I = new Float64Array((w + 1) * (h + 1));
+  for (y = 0; y < h; y++){
+    var row = 0, rb = (y + 1) * (w + 1), pb = y * (w + 1), off = y * w;
+    for (x = 0; x < w; x++){ row += g[off + x]; I[rb + x + 1] = I[pb + x + 1] + row; }
+  }
+  /* paper level (85th percentile of luminance): ink only counts on paper, not on dark desks */
+  var hist = new Uint32Array(256), histTotal = 0;
+  for (y = 0; y < h; y += 2){
+    for (x = 0; x < w; x += 2){ hist[Math.min(255, g[y * w + x] | 0)]++; histTotal++; }
+  }
+  var acc = 0, paperLevel = 160;
+  for (var bv = 0; bv < 256; bv++){
+    acc += hist[bv];
+    if (acc >= histTotal * 0.85){ paperLevel = bv; break; }
+  }
+  var bgMin = Math.max(36, paperLevel * 0.5);
+  var r = Math.max(6, Math.round(Math.min(w, h) / 14));
+  var mask = new Uint8Array(n);
+  for (y = 0; y < h; y++){
+    var y0 = Math.max(0, y - r), y1 = Math.min(h - 1, y + r), cntY = y1 - y0 + 1;
+    for (x = 0; x < w; x++){
+      var x0 = Math.max(0, x - r), x1 = Math.min(w - 1, x + r);
+      var sum = I[(y1 + 1) * (w + 1) + (x1 + 1)] - I[y0 * (w + 1) + (x1 + 1)] - I[(y1 + 1) * (w + 1) + x0] + I[y0 * (w + 1) + x0];
+      var bg = sum / (cntY * (x1 - x0 + 1));
+      if (bg < bgMin) continue;
+      if (g[y * w + x] / bg < 0.76) mask[y * w + x] = 1;
+    }
+  }
+  return { w:w, h:h, mask:mask };
+}
+
+/* Estimate tiny camera skew (degrees, clockwise) by straightening the text rows */
+function estimateTilt(canvas){
+  var im = buildInkMask(canvas);
+  var w = im.w, h = im.h, mask = im.mask, x, y, i;
+  var pts = [];
+  for (y = 0; y < h; y++){
+    var off = y * w;
+    for (x = 0; x < w; x++) if (mask[off + x]){ pts.push(x + 0.5); pts.push(y + 0.5); }
+  }
+  var count = pts.length / 2;
+  if (count < 40 || count > 14000) return 0;
+  var cx = w / 2, cy = h / 2;
+  var binsLen = Math.ceil(Math.hypot(w, h)) + 4;
+  var offset = binsLen / 2 + cy * 0.5;
+  function score(deg){
+    var t = deg * Math.PI / 180, c = Math.cos(t), s = Math.sin(t);
+    var bins = new Int32Array(binsLen);
+    for (var k = 0, q = 0; k < count; k++, q += 2){
+      var px = pts[q] - cx, py = pts[q + 1] - cy;
+      var yy = Math.round(s * px + c * py) + (binsLen >> 1);
+      if (yy >= 0 && yy < binsLen) bins[yy]++;
+    }
+    var sum = 0;
+    for (var b = 0; b < binsLen; b++) sum += bins[b] * bins[b];
+    return sum;
+  }
+  var bestDeg = 0, bestScore = -1;
+  for (var d = -14; d <= 14; d += 1){
+    var sc = score(d);
+    if (sc > bestScore){ bestScore = sc; bestDeg = d; }
+  }
+  var fineBest = bestDeg, fineScore = bestScore;
+  for (var fd = bestDeg - 0.75; fd <= bestDeg + 0.75 + 1e-9; fd += 0.25){
+    var fsc = score(fd);
+    if (fsc > fineScore){ fineScore = fsc; fineBest = fd; }
+  }
+  if (Math.abs(fineBest) < 0.3) return 0;
+  return Math.round(fineBest * 100) / 100;
+}
+
+/* Find the printed problem block: text-like components → nearest cluster → padded box */
+function analyzeCrop(canvas){
+  var w = canvas.width, h = canvas.height;
+  var im = buildInkMask(canvas);
+  var mask = im.mask, n = w * h, i, x, y;
+  /* connected components (8-neighbour) */
+  var lab = new Int32Array(n);
+  var stack = new Int32Array(n);
+  var comps = [];
+  var cur = 0;
+  for (y = 0; y < h; y++){
+    for (x = 0; x < w; x++){
+      var seed = y * w + x;
+      if (!mask[seed] || lab[seed]) continue;
+      cur++;
+      var sp = 0;
+      stack[sp++] = seed; lab[seed] = cur;
+      var area = 0, ax0 = x, ax1 = x, ay0 = y, ay1 = y;
+      while (sp){
+        var q = stack[--sp]; area++;
+        var qx = q % w, qy = (q - qx) / w;
+        if (qx < ax0) ax0 = qx; if (qx > ax1) ax1 = qx;
+        if (qy < ay0) ay0 = qy; if (qy > ay1) ay1 = qy;
+        for (var dy = -1; dy <= 1; dy++){
+          var ny = qy + dy; if (ny < 0 || ny >= h) continue;
+          for (var dx = -1; dx <= 1; dx++){
+            var nx = qx + dx; if (nx < 0 || nx >= w) continue;
+            var ni = ny * w + nx;
+            if (mask[ni] && !lab[ni]){ lab[ni] = cur; stack[sp++] = ni; }
+          }
+        }
+      }
+      comps.push({ area:area, x0:ax0, y0:ay0, x1:ax1 + 1, y1:ay1 + 1 });
+    }
+  }
+  /* keep text-like components: drop desk edges, rules, huge blobs */
+  var text = [];
+  for (i = 0; i < comps.length; i++){
+    var c = comps[i];
+    var cw = c.x1 - c.x0, chh = c.y1 - c.y0;
+    if (c.area >= 3 && cw <= w * 0.20 && chh <= h * 0.09) text.push(c);
+  }
+  if (!text.length) return null;
+  /* group nearby glyphs (union-find) and keep the heaviest cluster */
+  var parent = new Int32Array(text.length);
+  for (i = 0; i < text.length; i++) parent[i] = i;
+  function find(a){ while (parent[a] !== a){ parent[a] = parent[parent[a]]; a = parent[a]; } return a; }
+  var G = Math.max(6, Math.round(w * 0.062));
+  for (i = 0; i < text.length; i++){
+    for (var j = i + 1; j < text.length; j++){
+      var a = text[i], b = text[j];
+      if (a.x0 - G <= b.x1 && b.x0 - G <= a.x1 && a.y0 - G <= b.y1 && b.y0 - G <= a.y1){
+        var ra = find(i), rb = find(j);
+        if (ra !== rb) parent[ra] = rb;
+      }
+    }
+  }
+  var mass = {}, boxes = {};
+  for (i = 0; i < text.length; i++){
+    var rt = find(i), tc = text[i];
+    mass[rt] = (mass[rt] || 0) + tc.area;
+    if (!boxes[rt]) boxes[rt] = { x0:tc.x0, y0:tc.y0, x1:tc.x1, y1:tc.y1 };
+    else {
+      if (tc.x0 < boxes[rt].x0) boxes[rt].x0 = tc.x0;
+      if (tc.y0 < boxes[rt].y0) boxes[rt].y0 = tc.y0;
+      if (tc.x1 > boxes[rt].x1) boxes[rt].x1 = tc.x1;
+      if (tc.y1 > boxes[rt].y1) boxes[rt].y1 = tc.y1;
+    }
+  }
+  var bestRoot = null, bestMass = -1;
+  for (var key in mass){ if (mass[key] > bestMass){ bestMass = mass[key]; bestRoot = key; } }
+  if (bestRoot === null) return null;
+  var B = boxes[bestRoot];
+  if ((B.x1 - B.x0) < w * 0.08 || (B.y1 - B.y0) < h * 0.03) return null;
+  /* grow the box: nearby text lines, and thin frame lines (e.g. a (가)(나) box) that span it */
+  var G0 = { x0:B.x0, y0:B.y0, x1:B.x1, y1:B.y1 };
+  for (var pass = 0; pass < 6; pass++){
+    var grew = false;
+    for (i = 0; i < comps.length; i++){
+      var rc = comps[i];
+      var rw2 = rc.x1 - rc.x0, rh2 = rc.y1 - rc.y0;
+      if (rc.x0 >= G0.x0 && rc.x1 <= G0.x1 && rc.y0 >= G0.y0 && rc.y1 <= G0.y1) continue;
+      var near = (rc.x0 - G <= G0.x1 && G0.x0 - G <= rc.x1 && rc.y0 - G <= G0.y1 && G0.y0 - G <= rc.y1);
+      if (!near) continue;
+      var rcText = (rc.area >= 3 && rw2 <= w * 0.20 && rh2 <= h * 0.09);
+      if (!rcText){
+        if (rc.area < 12) continue;
+        var fill = rc.area / (rw2 * rh2);
+        if (fill > 0.065) continue;                 /* solid blobs (desks, edges) are never attached */
+        var spanW = rw2 >= (G0.x1 - G0.x0) * 0.55, spanH = rh2 >= (G0.y1 - G0.y0) * 0.55;
+        if (!spanW && !spanH) continue;
+      }
+      if (rc.x0 < G0.x0) G0.x0 = rc.x0;
+      if (rc.y0 < G0.y0) G0.y0 = rc.y0;
+      if (rc.x1 > G0.x1) G0.x1 = rc.x1;
+      if (rc.y1 > G0.y1) G0.y1 = rc.y1;
+      grew = true;
+    }
+    if (!grew) break;
+  }
+  var bw = G0.x1 - G0.x0, bh = G0.y1 - G0.y0;
+  var padX = Math.max(4, Math.round(bw * 0.05 + w * 0.012));
+  var padY = Math.max(4, Math.round(bh * 0.07 + h * 0.012));
+  var l = clamp((G0.x0 - padX) / w, 0, 0.8);
+  var t = clamp((G0.y0 - padY) / h, 0, 0.8);
+  var rr = clamp(1 - (G0.x1 + padX) / w, 0, 0.8);
+  var bb = clamp(1 - (G0.y1 + padY) / h, 0, 0.8);
+  if (l + rr > 0.9) l = Math.max(0, 0.9 - rr);
+  if (t + bb > 0.9) t = Math.max(0, 0.9 - bb);
+  return {
+    l:Math.round(l * 1000) / 1000, t:Math.round(t * 1000) / 1000,
+    r:Math.round(rr * 1000) / 1000, b:Math.round(bb * 1000) / 1000
+  };
+}
+
+/* ============================================================
+   Items
+============================================================ */
+function createItem(src, w, h, label, objectUrl){
+  return {
+    id:'it-' + (++uid) + '-' + Date.now().toString(36),
+    src:src, srcW:w, srcH:h, label:label || '', objectUrl:objectUrl || null,
+    crop:{ l:0, t:0, r:0, b:0 }, rot:0, tilt:0, expand:false, layout:'auto', manual:false,
+    align:null, subjectOverride:null, sourceOverride:null,
+    proc:null, procW:0, procH:0, version:0
+  };
+}
+function getItem(id){
+  for (var i = 0; i < state.items.length; i++) if (state.items[i].id === id) return state.items[i];
+  return null;
+}
+function autoCropItem(it){
+  try {
+    var upright = makeCropCanvas(it.src, it.srcW, it.srcH, it.rot, 0, { l:0, t:0, r:0, b:0 }, 420);
+    var tilt = estimateTilt(upright);
+    var deskewed = makeCropCanvas(it.src, it.srcW, it.srcH, it.rot, tilt, { l:0, t:0, r:0, b:0 }, 420);
+    var c = analyzeCrop(deskewed);
+    it.tilt = tilt;
+    it.crop = c || { l:0, t:0, r:0, b:0 };
+  } catch (e) {
+    it.tilt = 0;
+    it.crop = { l:0, t:0, r:0, b:0 };
+  }
+}
+function processItem(it){
+  it.version++;
+  var out = makeCropCanvas(it.src, it.srcW, it.srcH, it.rot, it.tilt, it.crop, MAX_PROC_SIDE);
+  if (state.filter !== 'original'){
+    var ctx = out.getContext('2d', { willReadFrequently: true });
+    var id = ctx.getImageData(0, 0, out.width, out.height);
+    if (state.filter === 'scan') applyScan(id, state.contrast);
+    else applyColor(id, state.contrast);
+    cleanupBorderBlobs(id);
+    ctx.putImageData(id, 0, 0);
+  }
+  it.proc = out; it.procW = out.width; it.procH = out.height;
+}
+
+var dirty = new Set();
+var procTimer = 0, procRunning = false;
+function scheduleProcess(delay){
+  clearTimeout(procTimer);
+  procTimer = setTimeout(runProcessQueue, delay == null ? 40 : delay);
+}
+function markAllDirty(){
+  state.items.forEach(function(it){ dirty.add(it.id); });
+  scheduleProcess();
+}
+function markDirty(it){ dirty.add(it.id); scheduleProcess(); }
+
+async function runProcessQueue(){
+  if (procRunning) return;
+  procRunning = true;
+  var changed = false;
+  try {
+    while (dirty.size){
+      var id = dirty.values().next().value;
+      dirty.delete(id);
+      var it = getItem(id);
+      if (!it) continue;
+      processItem(it);
+      drawThumb(it);
+      changed = true;
+      await yieldUI();
+    }
+  } finally {
+    procRunning = false;
+  }
+  if (changed) applyLayout();
+  if (dirty.size) scheduleProcess(30);
+}
+
+/* ============================================================
+   Layout: shelf packing on A4 (8mm margins, 4mm gap)
+============================================================ */
+function getColWidth(){
+  if (state.preset === 'custom') return clamp(Math.round(state.customMm), 50, 190);
+  var p = PRESETS.find(function(x){ return x.id === state.preset; });
+  return p && p.mm ? p.mm : 68;
+}
+
+function buildLayout(){
+  var colW = getColWidth();
+  var headerH = state.review ? HEADER_H : 0;
+  var metrics = new Map();
+  var pages = [];
+  var page = null, cx = 0, cy = 0, shelfH = 0;
+
+  function newPage(){
+    page = { blocks:[] };
+    pages.push(page);
+    cx = 0; cy = 0; shelfH = 0;
+  }
+  function nextShelf(){
+    if (cx > 0){ cy += shelfH + GAP; cx = 0; shelfH = 0; }
+  }
+
+  for (var i = 0; i < state.items.length; i++){
+    var it = state.items[i];
+    if (!it.proc) continue;
+    var aspect = it.procW / it.procH;
+    var w = it.expand ? Math.min(CONTENT_W, Math.max(colW, EXPAND_W)) : colW;
+    var imgH = w / aspect;
+    var availH = CONTENT_H - headerH;
+    var h;
+    if (imgH > availH){ imgH = availH; h = CONTENT_H; }
+    else { h = imgH + headerH; }
+    var iw = Math.min(w, imgH * aspect);
+    var ih = iw / aspect;
+    var ix = (w - iw) / 2;
+    var iy = headerH;
+
+    var warn = '';
+    if (!it.expand){
+      var hCol = colW / aspect;
+      if (hCol > WARN_TALL) warn = '긴 문제 · 2칸 확장 추천';
+      else if (hCol < WARN_SHORT || aspect > WARN_WIDE_ASPECT) warn = '작은 문제 · 2칸 확장 추천';
+    }
+    metrics.set(it.id, { w:w, h:h, imgH:ih, aspect:aspect, warn:warn });
+
+    if (!page) newPage();
+    if (w >= CONTENT_W - 0.01){
+      nextShelf();
+      if (cy + h > CONTENT_H + 0.01) newPage();
+      page.blocks.push({ item:it, x:MARGIN, y:MARGIN + cy, w:w, h:h, ix:ix, iy:iy, iw:iw, ih:ih, headerH:headerH });
+      cy += h + GAP; cx = 0; shelfH = 0;
+    } else {
+      var wide = w > CONTENT_W * 0.85;          /* 우리 노트 전폭(186mm) 처럼 한 줄을 다 쓰는 블록은 가운데 정렬 */
+      if (wide && cx > 0) nextShelf();
+      else if (cx > 0 && cx + w > CONTENT_W + 0.01) nextShelf();
+      if (cy + h > CONTENT_H + 0.01) newPage();
+      var bx = wide ? MARGIN + (CONTENT_W - w) / 2 : MARGIN + cx;
+      page.blocks.push({ item:it, x:bx, y:MARGIN + cy, w:w, h:h, ix:ix, iy:iy, iw:iw, ih:ih, headerH:headerH });
+      cx = wide ? CONTENT_W : cx + w + GAP;
+      if (h > shelfH) shelfH = h;
+    }
+  }
+  pages.forEach(function(p, idx){ p.index = idx; p.total = pages.length; });
+  return { pages:pages, metrics:metrics, colW:colW };
+}
+
+/* ============================================================
+   Complete note pages (오답노트 완성 · 1장 1문제 / 1장 2문제 절취형)
+   Mirrors work/error-note-minimal/build.py — A4 210×297mm, drawn in mm
+============================================================ */
+var CUT_Y = 420.945 * PT2MM;            /* 148.50mm — 가운데 절취선 */
+var PUNCH_MM = 18;                      /* 바인더 타공 여백 18mm */
+var NOTE1_GEO = {
+  top:20 * PT2MM, bottom:806 * PT2MM,
+  probTop:26.9, probH:78, solTop:120.3, solBottom:279.3,
+  footer:292.3
+};
+var NOTE2_GEO = {
+  h:384 * PT2MM,
+  tops:[18 * PT2MM, 440 * PT2MM],
+  footer:833.5 * PT2MM
+};
+
+function fitInRect(iw, ih, x, y, w, h){
+  var sc = Math.min(w / iw, h / ih);
+  var dw = iw * sc, dh = ih * sc;
+  return { x:x + (w - dw) / 2, y:y + (h - dh) / 2, w:dw, h:dh };
+}
+
+/* 양면 인쇄 맞춤: 오답노트 완성 · 1장 1문제 모드에서만 (절취형·풀칠용은 단면 기준) */
+function duplexActive(){
+  return state.output === 'complete1' && !!state.duplex;
+}
+/* which side of the page gets the 18mm punch margin for a page mode ('' = none) */
+function currentPunchSide(mode, pageIndex){
+  if (!state.punch) return '';
+  if (!mode || mode === 'stickers') return '';
+  if (duplexActive() && typeof pageIndex === 'number'){
+    /* 양면으로 넘겼을 때 바인더 안쪽이 되도록: 홀수 쪽(p.1,3,5 = 0-based 짝수) → 왼쪽 타공,
+       짝수 쪽(p.2,4,6 = 0-based 홀수) → 오른쪽 타공 */
+    return (pageIndex % 2 === 0) ? 'left' : 'right';
+  }
+  if (mode === 'spreadLeft') return 'right';   /* 문제 전용 왼쪽 페이지: 안쪽(오른쪽) 타공 */
+  return 'left';                                /* single / cut-out / 풀이 전용 페이지: 왼쪽 타공 */
+}
+/* card frame (x, w in mm) with or without the 18mm punch margin */
+function noteFrame(punchSide){
+  var l = 20 * PT2MM, r = PAGE_W - 20 * PT2MM;
+  if (punchSide === 'left') l = PUNCH_MM + 2.5;
+  else if (punchSide === 'right') r = PAGE_W - PUNCH_MM - 2.5;
+  return { x:l, w:r - l };
+}
+var LR_SPLIT = 0.45;          /* 좌·우 1쪽 배치: 카드 안쪽 폭의 45%를 문제 칸, 나머지를 풀이 칸 */
+var LR_GAP = 4.0;             /* 문제 칸과 풀이 칸 사이 간격 (mm) */
+var TALL_RATIO = 1.05;        /* 이보다 세로로 길면 자동으로 좌·우 배치 */
+var HUGE_TALL_RATIO = 1.55;   /* 2쪽 펼침을 추천할 만큼 길쭉한 세로형 문제 */
+var TB_AREA_FRAC = 0.40;      /* 상·하 배치: 본문 높이(문제 영역~풀이 아래) 대비 문제 영역 비율 — 균형 잡힌 고정 비율 ≈ 96mm */
+var TB_IMG_MAX_H = 78 - 35 * PT2MM - 2.5; /* 상·하 배치: 문제 사진 최대 높이(≈63mm) — 예전 78mm 칸 시절과 같은 문제 크기를 유지 */
+var TB_GAP = 4;               /* 문제 영역과 풀이 칸 사이 간격 (mm) */
+var ALIGN_MODES = ['center', 'top', 'topleft', 'topright'];
+var ALIGN_LABELS = { center:'가운데', top:'위쪽', topleft:'왼쪽 위', topright:'오른쪽 위' };
+/* 상·하 배치의 문제 영역 높이 — 사진 비율과 상관없이 본문의 40% 고정 (문제가 풀이칸을 잡아먹지 않게) */
+function complete1TbProblemH(f, it){
+  var body = NOTE1_GEO.solBottom - NOTE1_GEO.probTop;
+  return body * TB_AREA_FRAC;
+}
+function curAlign(){
+  return (ALIGN_MODES.indexOf(state.align) >= 0) ? state.align : 'top';
+}
+/* 문제 i의 최종 헤더: 전역 헤더(enf.subject·enf.sourceName)에서 시작해
+   0..i번 문제의 개별 override를 차례로 덮어쓴다 — k번에서 바꾸면 k번부터 아래로 이어짐.
+   subjectOverride/sourceOverride가 null·undefined면 위 값을 그대로 쓰고, ''는 명시적 빈칸. */
+function resolveHeader(index){
+  var subj = state.subject || '';
+  var src = (state.sourceName || '').trim();
+  var last = state.items.length - 1;
+  var end = (typeof index === 'number') ? Math.min(index, last) : last;
+  if (end < 0) return { subj:subj, src:src };
+  for (var k = 0; k <= end; k++){
+    var x = state.items[k];
+    if (!x) continue;
+    if (x.subjectOverride !== null && x.subjectOverride !== undefined) subj = String(x.subjectOverride);
+    if (x.sourceOverride !== null && x.sourceOverride !== undefined) src = String(x.sourceOverride).trim();
+  }
+  return { subj:subj, src:src };
+}
+function headerOverridden(it){
+  return !!it && ((it.subjectOverride !== null && it.subjectOverride !== undefined) ||
+                  (it.sourceOverride !== null && it.sourceOverride !== undefined));
+}
+/* 문제별 정렬: it.align이 있으면 그 값, 없으면 전역 기본값(단, 2쪽 펼침은 가운데 기본) */
+function effectiveAlign(it){
+  if (it && ALIGN_MODES.indexOf(it.align) >= 0) return it.align;
+  if (it && resolvedLayout(it) === 'spread') return 'center';
+  return curAlign();
+}
+function itemRatio(it){
+  if (!it || !it.proc || !it.procW) return 1;
+  return it.procH / it.procW;
+}
+function isLongProblem(it){
+  return !!(it && it.proc && it.procW > 0 && itemRatio(it) > HUGE_TALL_RATIO);
+}
+/* 이 문제를 1장에 어떻게 담을지: 'tb'(상·하) | 'lr'(좌·우) | 'spread'(2쪽 펼침) */
+function resolvedLayout(it){
+  var m = (it && it.layout) || 'auto';
+  if (m === 'spread' || m === 'lr' || m === 'tb') return m;
+  return itemRatio(it) > TALL_RATIO ? 'lr' : 'tb';
+}
+
+/* ============================================================
+   현재 미리보기 쪽 기준 컨트롤 (헤더 정보 · 문제 정렬)
+   미리보기에서 보고 있는 쪽의 문제를 찾아, 그 문제에만 직접 적용한다.
+============================================================ */
+function pageItemOf(p){
+  if (!p) return null;
+  if (p.item) return p.item;
+  if (p.items){
+    for (var i = 0; i < p.items.length; i++) if (p.items[i]) return p.items[i];
+  }
+  if (p.blocks && p.blocks.length && p.blocks[0].item) return p.blocks[0].item;
+  return null;
+}
+/* 지금 미리보기에 보이는 쪽이 가리키는 문제의 0-based 인덱스 (없으면 -1) */
+function currentPreviewItemIndex(){
+  if (!state.items.length) return -1;
+  var pages = (layout && layout.pages) ? layout.pages : [];
+  if (!pages.length) return clamp(state.pageIndex || 0, 0, state.items.length - 1);
+  var pi = clamp(state.pageIndex || 0, 0, pages.length - 1);
+  var p = pages[pi];
+  var it = pageItemOf(p);
+  if (!it && p && p.mode === 'duplexFiller'){
+    /* 양면 정렬용 여백 쪽: 다음 문제 쪽을 기준으로 삼는다 (없으면 이전 쪽) */
+    for (var j = pi + 1; j < pages.length && !it; j++) it = pageItemOf(pages[j]);
+    for (var k = pi - 1; k >= 0 && !it; k--) it = pageItemOf(pages[k]);
+  }
+  var idx = it ? state.items.indexOf(it) : -1;
+  if (idx < 0) idx = clamp(pi, 0, state.items.length - 1);
+  return idx;
+}
+/* 메인 헤더 정보·문제 정렬 UI를 '지금 미리보기 쪽'의 문제 값에 맞춰 갱신 */
+function syncPreviewControls(){
+  if (!headerScopeEl) return;
+  var hasItems = state.items.length > 0;
+  var curIdx = hasItems ? currentPreviewItemIndex() : -1;
+  var hdr = (hasItems && curIdx >= 0) ? resolveHeader(curIdx) : { subj: state.subject || '', src: (state.sourceName || '').trim() };
+  var alignable = state.output === 'complete1';
+  var pageNo = (state.pageIndex || 0) + 1;
+
+  /* ---- 헤더 정보 카드 ---- */
+  if (!hasItems){
+    headerScopeEl.textContent = '모든 문제 기본값';
+    headerScopeEl.classList.remove('scoped');
+    headerCascadeHintEl.textContent = '처음 적은 헤더가 모든 문제에 이어져요 · 문제 카드를 펼치면 문제마다·그 문제부터 따로 바꿀 수 있어요.';
+    headerScopeResetRow.hidden = true;
+  } else if (curIdx <= 0){
+    headerScopeEl.textContent = '문제 1부터 적용';
+    headerScopeEl.classList.remove('scoped');
+    headerCascadeHintEl.textContent = '지금 미리보기 ' + pageNo + '쪽(문제 1) 기준이에요 · 문제 1부터 뒤 문제 전체에 이어서 적용돼요.';
+    headerScopeResetRow.hidden = true;
+  } else {
+    headerScopeEl.textContent = '문제 ' + (curIdx + 1) + '부터 뒤로 적용';
+    headerScopeEl.classList.add('scoped');
+    headerCascadeHintEl.textContent = '지금 미리보기 ' + pageNo + '쪽(문제 ' + (curIdx + 1) + ') 기준이에요 · 문제 ' + (curIdx + 1) + '부터 뒤 문제에만 적용되고 앞 문제는 그대로예요.';
+    headerScopeResetRow.hidden = !(state.items[curIdx] && headerOverridden(state.items[curIdx]));
+  }
+  $$('button[data-subj]', subjectPillsEl).forEach(function(b){
+    b.setAttribute('aria-pressed', String((b.dataset.subj || '') === (hdr.subj || '')));
+  });
+  if (srcBlankBtn) srcBlankBtn.setAttribute('aria-pressed', String(!hdr.src));
+  /* 입력 중에는 값을 건드리지 않아 커서·포커스를 지킨다 */
+  if (document.activeElement !== sourceInput && sourceInput.value !== hdr.src){
+    sourceInput.value = hdr.src;
+  }
+
+  /* ---- 문제 정렬 행 ---- */
+  var effAl;
+  if (alignable && hasItems && curIdx >= 0){
+    effAl = effectiveAlign(state.items[curIdx]);
+    if (curIdx <= 0){
+      alignRowLabel.textContent = '문제 정렬 · 문제 1부터 전체';
+      alignRowLabel.classList.remove('scoped');
+      alignSeg.setAttribute('aria-label', '문제 정렬 · 문제 1부터 전체');
+      alignHint.textContent = '지금 미리보기 ' + pageNo + '쪽(문제 1) 기준 · 문제 1부터 뒤 문제 전체의 기본 정렬이 되고, 따로 고른 문제는 그대로예요';
+    } else {
+      alignRowLabel.textContent = '문제 정렬 · 현재 문제 ' + (curIdx + 1) + '만';
+      alignRowLabel.classList.add('scoped');
+      alignSeg.setAttribute('aria-label', '문제 정렬 · 현재 문제 ' + (curIdx + 1) + '만');
+      alignHint.textContent = '지금 미리보기 ' + pageNo + '쪽(문제 ' + (curIdx + 1) + ')만 바뀌어요 · 다른 문제는 그대로예요 · 전체를 똑같이 맞추려면 아래 "모든 문제에 똑같이"를 눌러요';
+    }
+  } else {
+    effAl = curAlign();
+    alignRowLabel.textContent = '문제 정렬 · 기본값';
+    alignRowLabel.classList.remove('scoped');
+    alignSeg.setAttribute('aria-label', '문제 정렬');
+    alignHint.textContent = '여기서 고른 정렬이 기본값이 돼요 · 문제 카드에서 문제마다 따로 고를 수 있어요 · 남는 여백은 풀이 도트로 이어져요';
+  }
+  $$('button[data-align]', alignSeg).forEach(function(b){
+    b.setAttribute('aria-pressed', String(b.dataset.align === effAl));
+  });
+  alignAllRow.hidden = !(alignable && hasItems);
+}
+
+function buildCompleteLayout(){
+  var colW = getColWidth();
+  var metrics = new Map();
+  var pages = [];
+  if (state.output === 'complete1'){
+    var f1 = noteFrame(currentPunchSide('complete1'));
+    var bw1 = f1.w - 28 * PT2MM;
+    var iw1 = (bw1 - 18 * PT2MM) - 2.5;
+    var ih1 = (NOTE1_GEO.probH - 35 * PT2MM) - 2.5;
+    var iwLR = ((bw1 * LR_SPLIT) - 18 * PT2MM) - 2.5;
+    var ihLR = ((NOTE1_GEO.solBottom - NOTE1_GEO.probTop) - 35 * PT2MM) - 2.5;
+    var fSL = noteFrame(currentPunchSide('spreadLeft'));
+    var iwS = (fSL.w - 9.88 - 6.35) - 2.5;
+    var ihS = ((NOTE1_GEO.solBottom - NOTE1_GEO.probTop) - 35 * PT2MM) - 2.5;
+    var duplex = duplexActive();
+    state.items.forEach(function(it, itemIdx){
+      var rl = resolvedLayout(it);
+      var hdr = resolveHeader(itemIdx);
+      var pgAlign = effectiveAlign(it);
+      if (rl === 'spread'){
+        /* 양면 인쇄 맞춤: 2쪽 펼침은 짝수 페이지(펼침의 왼쪽)에서 시작해야 문제(좌)·풀이(우)가 마주 본다.
+           다음 쪽이 홀수 페이지면 조용한 메모·여백 페이지 1장을 앞에 끼워 정렬한다. */
+        if (duplex && (pages.length % 2 === 0)){
+          pages.push({ index:0, total:0, mode:'duplexFiller' });
+        }
+        pages.push({ index:0, total:0, mode:'spreadLeft', item:it, hdr:hdr, align:pgAlign });
+        pages.push({ index:0, total:0, mode:'spreadRight', item:it, hdr:hdr, align:pgAlign });
+      } else {
+        pages.push({ index:0, total:0, mode:'complete1', layout:rl, item:it, hdr:hdr, align:pgAlign });
+      }
+      if (it.proc){
+        var aw, ah;
+        if (rl === 'spread'){ aw = iwS; ah = ihS; }
+        else if (rl === 'lr'){ aw = iwLR; ah = ihLR; }
+        else {
+          var tbHm = complete1TbProblemH(f1, it);
+          aw = iw1; ah = Math.min((tbHm - 35 * PT2MM) - 2.5, TB_IMG_MAX_H);
+        }
+        var r = fitInRect(it.procW, it.procH, 0, 0, aw, ah);
+        var warn = '', note = '';
+        if (rl !== 'spread'){
+          if (isLongProblem(it)) warn = '세로로 긴 문제 · 2쪽 펼침 추천';
+          else if (rl === 'lr' && ((it.layout || 'auto') === 'auto')) note = '세로형 · 자동으로 좌·우 배치됨';
+        }
+        metrics.set(it.id, { w:r.w, h:r.h, warn:warn, note:note });
+      }
+    });
+  } else if (state.output === 'complete2'){
+    var plw = 212 * PT2MM, bh = NOTE2_GEO.h - (NOTE2_HEADER.divider + 3.2 + 14 * PT2MM);
+    var iw2 = (plw - 18 * PT2MM) - 2.5;
+    var ih2 = (bh - 35 * PT2MM) - 2.5;
+    for (var i = 0; i < state.items.length; i += 2){
+      pages.push({ index:0, total:0, mode:'complete2', items:[state.items[i], state.items[i + 1] || null],
+        hdrs:[resolveHeader(i), resolveHeader(i + 1)] });
+    }
+    state.items.forEach(function(it){
+      if (it.proc){
+        var r2 = fitInRect(it.procW, it.procH, 0, 0, iw2, ih2);
+        metrics.set(it.id, { w:r2.w, h:r2.h, warn:'' });
+      }
+    });
+  }
+  pages.forEach(function(p, idx){
+    p.index = idx; p.total = pages.length;
+    /* 이 쪽의 타공 방향을 지금 확정해 둔다 (양면 맞춤이면 홀수 쪽 왼쪽 / 짝수 쪽 오른쪽으로 번갈아) */
+    p.punchSide = (state.output === 'complete1') ? currentPunchSide(p.mode, idx) : currentPunchSide(p.mode);
+  });
+  var fillerCount = pages.filter(function(p){ return p.mode === 'duplexFiller'; }).length;
+  return { pages:pages, metrics:metrics, colW:colW, mode:state.output, fillerCount:fillerCount };
+}
+
+/* ---- note drawing primitives (mm coordinates) ---- */
+function noteFont(pt, weight, s){
+  return (weight || 500) + ' ' + (pt * PT2MM * s).toFixed(2) + 'px ' + NOTE_FONT;
+}
+function noteText(ctx, s, text, x, y, pt, weight, color, align){
+  ctx.font = noteFont(pt, weight, s);
+  ctx.fillStyle = color;
+  ctx.textAlign = align || 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(text, x * s, y * s);
+}
+function noteTextW(ctx, s, text, pt, weight){
+  ctx.font = noteFont(pt, weight, s);
+  return ctx.measureText(text).width / s;
+}
+function notePathRR(ctx, x, y, w, h, r){
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.arcTo(x + w, y, x + w, y + r, r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+  ctx.lineTo(x + r, y + h);
+  ctx.arcTo(x, y + h, x, y + h - r, r);
+  ctx.lineTo(x, y + r);
+  ctx.arcTo(x, y, x + r, y, r);
+  ctx.closePath();
+}
+function noteRoundRect(ctx, s, x, y, w, h, r, fill, stroke, lwPt){
+  ctx.save();
+  notePathRR(ctx, x * s, y * s, w * s, h * s, r * s);
+  if (fill){ ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke){ ctx.strokeStyle = stroke; ctx.lineWidth = Math.max(0.6, lwPt * PT2MM * s); ctx.stroke(); }
+  ctx.restore();
+}
+function noteLine(ctx, s, x1, y1, x2, y2, color, lwPt, dash){
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(0.6, lwPt * PT2MM * s);
+  if (dash) ctx.setLineDash([dash[0] * s, dash[1] * s]);
+  ctx.beginPath();
+  ctx.moveTo(x1 * s, y1 * s);
+  ctx.lineTo(x2 * s, y2 * s);
+  ctx.stroke();
+  ctx.restore();
+}
+function noteCircle(ctx, s, cx, cy, r, stroke, lwPt, fill){
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx * s, cy * s, r * s, 0, Math.PI * 2);
+  if (fill){ ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke){ ctx.strokeStyle = stroke; ctx.lineWidth = Math.max(0.6, lwPt * PT2MM * s); ctx.stroke(); }
+  ctx.restore();
+}
+function noteSquare(ctx, s, x, y, side, stroke, lwPt, fill){
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x * s, y * s, side * s, side * s);
+  if (fill){ ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke){ ctx.strokeStyle = stroke; ctx.lineWidth = Math.max(0.6, lwPt * PT2MM * s); ctx.stroke(); }
+  ctx.restore();
+}
+function noteDots(ctx, s, x0, y0, x1, y1, step, r, color, anchorX, anchorY){
+  /* anchorX/anchorY를 주면 두 패널(문제·풀이)이 같은 도트 격자를 이어 쓴다 */
+  if (anchorX != null && anchorY != null){
+    var k0 = Math.ceil((x0 - anchorX) / step), k1 = Math.floor((x1 - anchorX) / step);
+    var j0 = Math.ceil((y0 - anchorY) / step), j1 = Math.floor((y1 - anchorY) / step);
+    if (k1 < k0 || j1 < j0) return;
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    for (var a = k0; a <= k1; a++){
+      var acx = (anchorX + a * step) * s;
+      for (var b = j0; b <= j1; b++){
+        var acy = (anchorY + b * step) * s;
+        ctx.moveTo(acx + r * s, acy);
+        ctx.arc(acx, acy, r * s, 0, Math.PI * 2);
+      }
+    }
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+  var nx = Math.floor((x1 - x0) / step), ny = Math.floor((y1 - y0) / step);
+  if (nx <= 0 || ny <= 0) return;
+  ctx.save();
+  ctx.fillStyle = color;
+  var ox = x0 + (x1 - x0 - nx * step) / 2 + step / 2;
+  var oy = y0 + (y1 - y0 - ny * step) / 2 + step / 2;
+  ctx.beginPath();
+  for (var i = 0; i < nx; i++){
+    var cx = (ox + i * step) * s;
+    for (var j = 0; j < ny; j++){
+      var cy = (oy + j * step) * s;
+      ctx.moveTo(cx + r * s, cy);
+      ctx.arc(cx, cy, r * s, 0, Math.PI * 2);
+    }
+  }
+  ctx.fill();
+  ctx.restore();
+}
+function noteCorners(ctx, s, x0, y0, x1, y1, inset, L, color, lwPt){
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(0.6, lwPt * PT2MM * s);
+  ctx.beginPath();
+  var pts = [[x0 + inset, y0 + inset, 1, 1], [x1 - inset, y0 + inset, -1, 1], [x0 + inset, y1 - inset, 1, -1], [x1 - inset, y1 - inset, -1, -1]];
+  for (var i = 0; i < 4; i++){
+    var p = pts[i];
+    ctx.moveTo((p[0] + p[2] * L) * s, p[1] * s);
+    ctx.lineTo(p[0] * s, p[1] * s);
+    ctx.lineTo(p[0] * s, (p[1] + p[3] * L) * s);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+function noteField(ctx, s, x, baseline, label, lineLen, pt, gapAfter){
+  var w = noteTextW(ctx, s, label, pt, 700);
+  noteText(ctx, s, label, x, baseline, pt, 700, NC.navy, 'left');
+  var lx0 = x + w + 2.2;
+  var ly = baseline + pt * PT2MM * 0.42;
+  noteLine(ctx, s, lx0, ly, lx0 + lineLen, ly, NC.lineField, 0.9);
+  return lx0 + lineLen + gapAfter;
+}
+function noteDot(ctx, s, x, baseline, pt){
+  noteText(ctx, s, '·', x, baseline, pt, 700, NC.lineField, 'left');
+  return x + noteTextW(ctx, s, '·', pt, 700) + 3.2;
+}
+/* 연한 '正' 획자 (다시 푼 횟수 체크용) — 폰트에 기대지 않고 5획을 직접 선으로 그림 (글자 상자 x,y,w,h는 mm) */
+function noteJung(ctx, s, x, y, w, h, lw){
+  lw = lw || 0.55;
+  var half = lw / 2;
+  var topY = y + half, botY = y + h - half, midY = y + h * 0.47;
+  var cV = x + w * 0.525, lV = x + w * 0.195;
+  ctx.save();
+  ctx.strokeStyle = '#D2D7E0';
+  ctx.lineWidth = Math.max(0.6, lw * s);
+  ctx.lineCap = 'butt';
+  ctx.lineJoin = 'miter';
+  ctx.beginPath();
+  /* 1획: 가로 (위) */
+  ctx.moveTo((x + w * 0.045) * s, topY * s);
+  ctx.lineTo((x + w * 0.955) * s, topY * s);
+  /* 2획: 세로 (가운데) */
+  ctx.moveTo(cV * s, (topY - half) * s);
+  ctx.lineTo(cV * s, (botY + half) * s);
+  /* 3획: 가로 (가운데 오른쪽) */
+  ctx.moveTo(cV * s, midY * s);
+  ctx.lineTo((x + w * 0.93) * s, midY * s);
+  /* 4획: 세로 (왼쪽) */
+  ctx.moveTo(lV * s, (midY - half) * s);
+  ctx.lineTo(lV * s, (botY + half) * s);
+  /* 5획: 가로 (아래) */
+  ctx.moveTo(x * s, botY * s);
+  ctx.lineTo((x + w) * s, botY * s);
+  ctx.stroke();
+  ctx.restore();
+}
+/* '다시 푼 횟수' 라벨 + 연한 正 두 자 (10회까지 획을 따라 그어 체크) */
+function noteCountField(ctx, s, x, baseline, label, pt, o, top){
+  var w = noteTextW(ctx, s, label, pt, 700);
+  noteText(ctx, s, label, x, baseline, pt, 700, NC.navy, 'left');
+  var gx = x + w + o.jungGapLabel;
+  for (var i = 0; i < 2; i++){
+    noteJung(ctx, s, gx, top + o.jungTop, o.jungW, o.jungH, o.jungLw);
+    gx += o.jungW + o.jungGap;
+  }
+  return gx - o.jungGap + 3.4;
+}
+function noteScissors(ctx, s, x, y, size){
+  ctx.save();
+  ctx.strokeStyle = NC.navy;
+  ctx.lineWidth = Math.max(0.8, 0.95 * PT2MM * s);
+  var r = size * 0.17;
+  var hx = x + r * 1.15;
+  ctx.beginPath();
+  ctx.arc(hx * s, (y - r * 1.25) * s, r * s, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(hx * s, (y + r * 1.25) * s, r * s, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo((hx + r * 0.9) * s, (y - r * 0.9) * s);
+  ctx.lineTo((x + size) * s, (y + r * 1.2) * s);
+  ctx.moveTo((hx + r * 0.9) * s, (y + r * 0.9) * s);
+  ctx.lineTo((x + size) * s, (y - r * 1.2) * s);
+  ctx.stroke();
+  ctx.restore();
+}
+function drawProcImage(ctx, s, it, r){
+  if (!it || !it.proc) return;
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(it.proc, r.x * s, r.y * s, r.w * s, r.h * s);
+  ctx.restore();
+}
+
+/* right side of header row 1: □ 완벽 소화 (terracotta), right-aligned at rightX — 1회/2회/3회 동그라미는 넣지 않는다 */
+function noteReviewBoxRow(ctx, s, rightX, mid, size, baseline, o){
+  var boxLab = '완벽 소화';
+  var tw = noteTextW(ctx, s, boxLab, o.boxSize, 700);
+  var boxW = o.boxPad + tw + 1.8 + o.sqSize + o.boxPad;
+  var bxx = rightX - boxW;
+  noteRoundRect(ctx, s, bxx, mid - o.boxH / 2, boxW, o.boxH, 2.1, '#FFFFFF', NC.terra, 1.0);
+  noteText(ctx, s, boxLab, bxx + o.boxPad, mid + o.boxSize * PT2MM * 0.36, o.boxSize, 700, NC.navy, 'left');
+  noteSquare(ctx, s, bxx + o.boxPad + tw + 1.8, mid - o.sqSize / 2, o.sqSize, NC.terra, 1.2, '#FFFFFF');
+  return { boxLeft:bxx, left:bxx };
+}
+
+/* 헤더 정보 (선택): 과목 칩 · 시험명/문제집 이름 */
+function curSubject(){ return state.subject || ''; }
+function curSource(){ return (state.sourceName || '').trim(); }
+function noteDotAt(ctx, s, x, baseline, pt){
+  noteText(ctx, s, '·', x - 1.0, baseline, pt, 700, NC.lineField, 'left');
+  return x + noteTextW(ctx, s, '·', pt, 700) + 3.4;
+}
+/* 헤더 1행(한 줄): 과목 [고정 밑줄] · 시험명/문제집 [밑줄] · 처음 푼 날 [밑줄] · 다시 푼 횟수 正 正 ( · 풀이 전용 )
+   - 값이 없어도 자리마다 빈칸과 같은 색·굵기(#AEB7C6, 0.9pt)의 밑줄이 늘 그려지고,
+     값이 있으면 그 밑줄 위에 글씨가 올라간다. 모든 밑줄은 한 높이(uy)에 놓인다.
+   - 과목 밑줄은 항상 같은 폭(o.subjectLine), 시험명 밑줄은 기본 폭(o.srcLine)에서
+     긴 제목이면 오른쪽 '완벽 소화' 앞 남는 자리까지 조용히 늘어난다. 아주 길면 글자를
+     단계적으로 줄이고 그래도 넘지면 …로 줄인다. 번호 칸은 그리지 않는다. */
+function drawHeaderLeft(ctx, s, cx0, avail, baseline, o, cfg){
+  var size = o.size, small = o.smallSize || Math.round(size * 0.8 * 10) / 10;
+  var subj = String(cfg.subj || '').trim(), src = String(cfg.src || '').trim();
+  var tail = cfg.tail || '';
+  var showDates = cfg.showDates !== false;
+  var gap = 2.0;                                  /* 라벨과 밑줄 사이 */
+  var inset = 1.5;                                /* 밑줄 양끝 안쪽 여백 */
+  var vPt = size * 1.12;
+  var uy = baseline + size * PT2MM * 0.42;        /* 모든 밑줄이 놓이는 한 높이 */
+  var dotW = noteTextW(ctx, s, '·', size, 700);
+  var sepW = 1.2 + dotW + 2.4;                    /* 밑줄 끝 → 다음 라벨 시작 (점 포함) */
+  function dotAfter(xEnd){
+    var dx = xEnd + 1.2;
+    noteText(ctx, s, '·', dx, baseline, size, 700, NC.lineField, 'left');
+    return dx + dotW + 2.4;
+  }
+
+  /* ---- 자리 폭 계산 (과목·날짜·횟수·태그는 고정, 시험명만 남는 폭을 쓴다) ---- */
+  var labW = noteTextW(ctx, s, '과목', size, 700);
+  var subjBlock = labW + gap + o.subjectLine;
+  var dateLabW = showDates ? noteTextW(ctx, s, '처음 푼 날', small, 700) : 0;
+  var countLabW = showDates ? noteTextW(ctx, s, '다시 푼 횟수', small, 700) : 0;
+  var countSlotW = showDates ? (countLabW + o.jungGapLabel + o.jungW * 2 + o.jungGap) : 0;
+  var afterSrc = 0;
+  if (showDates) afterSrc += sepW + (dateLabW + gap + o.dateLine) + sepW + countSlotW;
+  if (tail === 'tag') afterSrc += sepW + noteTextW(ctx, s, cfg.tagText, size, 700);
+  var maxUw = Math.max(o.srcLine, avail - subjBlock - sepW - afterSrc - 0.5);
+
+  /* ---- 과목: 라벨 + 고정 폭 밑줄, 값은 밑줄 가운데 위 ---- */
+  noteText(ctx, s, '과목', cx0, baseline, size, 700, NC.navy, 'left');
+  var subjU0 = cx0 + labW + gap;
+  var subjU1 = subjU0 + o.subjectLine;
+  noteLine(ctx, s, subjU0, uy, subjU1, uy, NC.lineField, 0.9);
+  if (subj){
+    var sp = vPt, sw = noteTextW(ctx, s, subj, sp, 800);
+    var maxSW = o.subjectLine - inset * 2;
+    if (sw > maxSW){
+      sp = sp * maxSW / sw;
+      var stxt = subj;
+      while (stxt.length > 1 && noteTextW(ctx, s, stxt + '…', sp, 800) > maxSW) stxt = stxt.slice(0, -1);
+      if (stxt !== subj) subj = stxt.replace(/\s+$/, '') + '…';
+      sw = noteTextW(ctx, s, subj, sp, 800);
+    }
+    noteText(ctx, s, subj, subjU0 + (o.subjectLine - sw) / 2, baseline, sp, 800, NC.navy, 'left');
+  }
+
+  /* ---- 시험명·문제집: 기본 폭 밑줄, 긴 제목이면 남는 자리까지 늘어나고 글씨는 밑줄 위 ---- */
+  var sx0 = dotAfter(subjU1);
+  var uw = o.srcLine, txt = src, spS = vPt, tw = 0;
+  if (src){
+    var srcPts = [1.12, 1.06, 1.00, 0.94, 0.88, 0.82, 0.76, 0.70];
+    var chosen = 0;
+    for (var i = 0; i < srcPts.length && !chosen; i++){
+      var ptTry = size * srcPts[i];
+      var wTry = noteTextW(ctx, s, src, ptTry, 800);
+      if (wTry + inset * 2 <= maxUw){ chosen = ptTry; tw = wTry; }
+    }
+    if (!chosen){
+      chosen = size * 0.70;
+      while (txt.length > 1 && noteTextW(ctx, s, txt + '…', chosen, 800) + inset * 2 > maxUw) txt = txt.slice(0, -1);
+      txt = txt.replace(/\s+$/, '') + '…';
+      tw = noteTextW(ctx, s, txt, chosen, 800);
+    }
+    spS = chosen;
+    uw = clamp(tw + inset * 2, o.srcLine, maxUw);
+  }
+  noteLine(ctx, s, sx0, uy, sx0 + uw, uy, NC.lineField, 0.9);
+  if (src) noteText(ctx, s, txt, sx0 + inset, baseline, spS, 800, NC.navy, 'left');
+  var x = sx0 + uw;
+
+  /* ---- 처음 푼 날 [밑줄] · 다시 푼 횟수 正 正 ---- */
+  if (showDates){
+    x = dotAfter(x);
+    noteText(ctx, s, '처음 푼 날', x, baseline, small, 700, NC.navy, 'left');
+    var du0 = x + dateLabW + gap;
+    noteLine(ctx, s, du0, uy, du0 + o.dateLine, uy, NC.lineField, 0.9);
+    x = dotAfter(du0 + o.dateLine);
+    noteCountField(ctx, s, x, baseline, '다시 푼 횟수', small, o, cfg.top);
+    x = x + countSlotW;
+  }
+  if (tail === 'tag'){
+    x = dotAfter(x);
+    noteText(ctx, s, cfg.tagText, x, baseline, size, 700, NC.terra, 'left');
+  }
+}
+
+/* header: 한 줄 — 과목 · 시험명/문제집 · 처음 푼 날 · 다시 푼 횟수 | □ 완벽 소화 */
+function drawNoteHeader(ctx, s, x, w, top, o, hdr){
+  var mid = top + o.midTop;
+  var size = o.size;
+  var baseline = mid + size * PT2MM * 0.36;
+  var hd = hdr || { subj:curSubject(), src:curSource() };
+
+  var rv = noteReviewBoxRow(ctx, s, x + w - o.padRight, mid, size, baseline, o);
+  drawHeaderLeft(ctx, s, x + o.padLeft, (rv.left - 4.5) - (x + o.padLeft), baseline, o,
+    { subj:hd.subj || '', src:hd.src || '', showDates:true, top:top });
+
+  noteLine(ctx, s, x + o.padLeft, top + o.divider, x + w - o.padLeft, top + o.divider, NC.lineCool, 0.8);
+}
+
+var NOTE1_HEADER = {
+  midTop:6.8, size:10.5, smallSize:8.6,
+  boxH:8.8, boxSize:9.5, sqSize:3.3, boxPad:3.4,
+  subjectLine:18, srcLine:28, dateLine:14,
+  jungW:6.0, jungH:6.2, jungTop:3.5, jungGap:2.0, jungGapLabel:2.0, jungLw:0.52,
+  divider:14.6, padLeft:4.94, padRight:4.2
+};
+var NOTE2_HEADER = {
+  midTop:5.9, size:9.5, smallSize:8.2,
+  boxH:8.5, boxSize:9.0, sqSize:3.2, boxPad:3.2,
+  subjectLine:17, srcLine:22, dateLine:13,
+  jungW:5.8, jungH:5.8, jungTop:2.9, jungGap:2.0, jungGapLabel:2.0, jungLw:0.46,
+  divider:12.8, padLeft:4.94, padRight:4.94
+};
+
+/* 문제 사진 가장자리를 감싸는 가는 점선 테두리 — 점선 밖은 모두 풀이 도트 여백 */
+function noteDashedFrame(ctx, s, r, pad){
+  var p = (pad == null) ? 1.0 : pad;
+  ctx.save();
+  ctx.strokeStyle = NC.lineField;                       /* #AEB7C6 */
+  ctx.lineWidth = Math.max(0.6, 0.7 * PT2MM * s);
+  ctx.setLineDash([1.7 * s, 1.35 * s]);
+  ctx.strokeRect((r.x - p) * s, (r.y - p) * s, (r.w + p * 2) * s, (r.h + p * 2) * s);
+  ctx.restore();
+}
+
+/* 문제 칸: 문제 사진을 정렬(가운데/위쪽/왼쪽 위/오른쪽 위)해 놓고, 사진 밖 남는 여백은 풀이 도트로 채운다.
+   opts = { align, maxImgH, dotStep, dotR, dotAnchorX, dotAnchorY } (모두 선택) */
+function noteProblemPanel(ctx, s, it, x, y, w, h, labelPt, opts){
+  var o = opts || {};
+  noteRoundRect(ctx, s, x, y, w, h, 6 * PT2MM, '#FFFFFF', NC.lineCool, 0.9);
+  noteText(ctx, s, '문제', x + 10 * PT2MM, y + 18.5 * PT2MM, labelPt, 800, NC.navy, 'left');
+  var px0 = x + 9 * PT2MM, pt0 = y + 27 * PT2MM;
+  var pw = w - 18 * PT2MM, ph = h - 35 * PT2MM;
+  var dstep = o.dotStep || 6.2, dr = (o.dotR != null) ? o.dotR : 0.24;
+  noteDots(ctx, s, px0 + 2 * PT2MM, pt0 + 2 * PT2MM, px0 + pw - 2 * PT2MM, pt0 + ph - 2 * PT2MM, dstep, dr, NC.dotCool, o.dotAnchorX, o.dotAnchorY);
+  if (it && it.proc){
+    var ins = 1.25;
+    var ax0 = px0 + ins, ay0 = pt0 + ins;
+    var aw = pw - ins * 2, ah = ph - ins * 2;
+    var maxH = (o.maxImgH != null) ? Math.min(ah, o.maxImgH) : ah;
+    var sc = Math.min(aw / it.procW, maxH / it.procH);
+    var dw = it.procW * sc, dh = it.procH * sc;
+    var al = o.align || 'center';
+    var rx = (al === 'topleft') ? ax0 : (al === 'topright') ? (ax0 + aw - dw) : (ax0 + (aw - dw) / 2);
+    var ry = (al === 'center') ? (ay0 + (ah - dh) / 2) : ay0;
+    var r = { x:rx, y:ry, w:dw, h:dh };
+    drawProcImage(ctx, s, it, r);
+    noteDashedFrame(ctx, s, r, 1.0);
+  }
+}
+
+function noteSolutionPanel(ctx, s, x, y, w, h, labelPt, dots){
+  noteRoundRect(ctx, s, x, y, w, h, 6 * PT2MM, '#FFFFFF', NC.lineCool, 0.9);
+  noteText(ctx, s, '풀이', x + 10 * PT2MM, y + 18.5 * PT2MM, labelPt, 800, NC.navy, 'left');
+  noteDots(ctx, s, x + 9 * PT2MM, y + 27 * PT2MM, x + w - 9 * PT2MM, y + h - 8 * PT2MM, dots.step, dots.r, dots.color, dots.anchorX, dots.anchorY);
+}
+
+function noteDateText(){
+  if (!state.footDate) return '';
+  var d = new Date();
+  var p = function(n){ return (n < 10 ? '0' : '') + n; };
+  return d.getFullYear() + '.' + p(d.getMonth() + 1) + '.' + p(d.getDate());
+}
+function drawPunchGuides(ctx, s, side){
+  if (!side) return;
+  var cx = side === 'left' ? PUNCH_MM / 2 : PAGE_W - PUNCH_MM / 2;
+  var mid = PAGE_H / 2;                     /* 148.5mm — A4 세로 한가운데 */
+  /* 3공 표준(108mm 간격): 40.5 / 148.5 / 256.5mm · 2공 표준(80mm 간격): 108.5 / 188.5mm */
+  var ys = state.punchType === '2' ? [mid - 40, mid + 40] : [mid - 108, mid, mid + 108];
+  for (var i = 0; i < ys.length; i++) noteCircle(ctx, s, cx, ys[i], 3.5, '#C8D0DB', 0.9, null);
+}
+
+function drawCompleteOne(ctx, s, page, opts){
+  var g = NOTE1_GEO;
+  var total = (opts && opts.total) || 1;
+  var ps = (page.punchSide !== undefined) ? page.punchSide : currentPunchSide('complete1', page.index);
+  var f = noteFrame(ps);
+  drawPunchGuides(ctx, s, ps);
+  noteRoundRect(ctx, s, f.x, g.top, f.w, g.bottom - g.top, 10 * PT2MM, '#FFFFFF', NC.navy, 1.1);
+  drawNoteHeader(ctx, s, f.x, f.w, g.top, NOTE1_HEADER, page.hdr);
+  var bx = f.x + 14 * PT2MM, bw = f.w - 28 * PT2MM;
+  var al = page.align || effectiveAlign(page.item);
+  if (page.layout === 'lr'){
+    /* 좌: 문제(세로로 긴 문제) / 우: 풀이 도트 — 문제는 정렬 설정을 따르고, 남는 여백도 풀이 도트로 채움 */
+    var lw = bw * LR_SPLIT, rw = bw - LR_GAP - lw;
+    var ptop = g.probTop, phh = g.solBottom - g.probTop;
+    var ancLr = { x: bx + 9 * PT2MM, y: ptop + 27 * PT2MM };
+    noteProblemPanel(ctx, s, page.item, bx, ptop, lw, phh, 11, { align:al, dotAnchorX:ancLr.x, dotAnchorY:ancLr.y });
+    noteSolutionPanel(ctx, s, bx + lw + LR_GAP, ptop, rw, phh, 11, { step:6.2, r:0.24, color:NC.dotCool, anchorX:ancLr.x, anchorY:ancLr.y });
+  } else {
+    /* 상·하: 문제 영역은 본문의 40% 고정, 사진은 예전 크기 그대로 두고 정렬만 바꿀 수 있다.
+       사진 주변 여백은 풀이와 같은 도트 격자로 이어져 계산·메모 공간으로 쓸 수 있다. */
+    var tbH = complete1TbProblemH(f, page.item);
+    var solTop = g.probTop + tbH + TB_GAP;
+    var ancTb = { x: bx + 9 * PT2MM, y: g.probTop + 27 * PT2MM };
+    noteProblemPanel(ctx, s, page.item, bx, g.probTop, bw, tbH, 11, { align:al, maxImgH:TB_IMG_MAX_H, dotAnchorX:ancTb.x, dotAnchorY:ancTb.y });
+    noteSolutionPanel(ctx, s, bx, solTop, bw, g.solBottom - solTop, 11, { step:6.2, r:0.24, color:NC.dotCool, anchorX:ancTb.x, anchorY:ancTb.y });
+  }
+  noteText(ctx, s, '의사 엄마가 만든 오답노트', f.x, g.footer, 7.8, 700, NC.navy, 'left');
+  var dt1 = noteDateText();
+  if (dt1) noteText(ctx, s, dt1, f.x + f.w, g.footer, 8, 600, NC.navySoft, 'right');
+}
+
+/* 긴 문제 2쪽(좌·우) — 왼쪽 페이지: 문제 전용 (안쪽=오른쪽 18mm 타공) */
+function drawSpreadLeft(ctx, s, page, opts){
+  var g = NOTE1_GEO;
+  var total = (opts && opts.total) || 1;
+  var ps = (page.punchSide !== undefined) ? page.punchSide : currentPunchSide('spreadLeft', page.index);
+  var f = noteFrame(ps);
+  drawPunchGuides(ctx, s, ps);
+  noteRoundRect(ctx, s, f.x, g.top, f.w, g.bottom - g.top, 10 * PT2MM, '#FFFFFF', NC.navy, 1.1);
+  drawNoteHeader(ctx, s, f.x, f.w, g.top, NOTE1_HEADER, page.hdr);
+  var bx = f.x + 14 * PT2MM, bw = f.w - 28 * PT2MM;
+  noteProblemPanel(ctx, s, page.item, bx, g.probTop, bw, g.solBottom - g.probTop, 11, { align: page.align || effectiveAlign(page.item) || 'center' });
+  noteText(ctx, s, '의사 엄마가 만든 오답노트 · 문제 (좌)', f.x, g.footer, 7.8, 700, NC.navy, 'left');
+  var dtL = noteDateText();
+  if (dtL) noteText(ctx, s, dtL, f.x + f.w, g.footer, 8, 600, NC.navySoft, 'right');
+}
+
+/* 긴 문제 2쪽(좌·우) — 오른쪽 페이지: 풀이 전용 (안쪽=왼쪽 18mm 타공) */
+function drawSpreadRight(ctx, s, page, opts){
+  var g = NOTE1_GEO;
+  var total = (opts && opts.total) || 1;
+  var o = NOTE1_HEADER;
+  var ps = (page.punchSide !== undefined) ? page.punchSide : currentPunchSide('spreadRight', page.index);
+  var f = noteFrame(ps);
+  drawPunchGuides(ctx, s, ps);
+  noteRoundRect(ctx, s, f.x, g.top, f.w, g.bottom - g.top, 10 * PT2MM, '#FFFFFF', NC.navy, 1.1);
+  /* slim header: 과목 · 시험명/문제집 · 풀이 전용 | □ 완벽 소화 */
+  var mid = g.top + o.midTop, size = o.size;
+  var baseline = mid + size * PT2MM * 0.36;
+  var rvR = noteReviewBoxRow(ctx, s, f.x + f.w - o.padRight, mid, size, baseline, o);
+  var hdrR = page.hdr || { subj:curSubject(), src:curSource() };
+  drawHeaderLeft(ctx, s, f.x + o.padLeft, (rvR.left - 4.5) - (f.x + o.padLeft), baseline, o,
+    { subj:hdrR.subj || '', src:hdrR.src || '', tail:'tag', tagText:'풀이 전용', showDates:false, top:g.top });
+  noteLine(ctx, s, f.x + o.padLeft, g.top + o.divider, f.x + f.w - o.padLeft, g.top + o.divider, NC.lineCool, 0.8);
+  var bx = f.x + 14 * PT2MM, bw = f.w - 28 * PT2MM;
+  noteSolutionPanel(ctx, s, bx, g.probTop, bw, g.solBottom - g.probTop, 11, { step:6.2, r:0.24, color:NC.dotCool });
+  noteText(ctx, s, '의사 엄마가 만든 오답노트 · 풀이 (우)', f.x, g.footer, 7.8, 700, NC.navy, 'left');
+  var dtR = noteDateText();
+  if (dtR) noteText(ctx, s, dtR, f.x + f.w, g.footer, 8, 600, NC.navySoft, 'right');
+}
+
+/* 양면 펼침 정렬용 메모·여백 페이지 — 조용한 크림빛 프레임, 타공 가이드·쪽번호는 다른 쪽과 동일 */
+function drawDuplexFiller(ctx, s, page, opts){
+  var g = NOTE1_GEO;
+  var total = (opts && opts.total) || 1;
+  var ps = (page.punchSide !== undefined) ? page.punchSide : currentPunchSide('duplexFiller', page.index);
+  var f = noteFrame(ps);
+  drawPunchGuides(ctx, s, ps);
+  var x = f.x, y = g.top, w = f.w, h = g.bottom - g.top;
+  ctx.save();
+  notePathRR(ctx, x * s, y * s, w * s, h * s, 10 * PT2MM * s);
+  ctx.fillStyle = '#FCFAF6';
+  ctx.fill();
+  ctx.strokeStyle = NC.lineWarm;
+  ctx.lineWidth = Math.max(0.6, 0.9 * PT2MM * s);
+  ctx.setLineDash([3.4 * PT2MM * s, 2.6 * PT2MM * s]);
+  ctx.stroke();
+  ctx.restore();
+  noteText(ctx, s, '메모 · 여백 페이지', x + 14 * PT2MM, y + 19.5 * PT2MM, 10, 700, NC.navySoft, 'left');
+  noteText(ctx, s, '(양면 펼침 정렬용)', x + w - 14 * PT2MM, y + 19.5 * PT2MM, 8, 500, NC.gray, 'right');
+  noteLine(ctx, s, x + 14 * PT2MM, y + 28 * PT2MM, x + w - 14 * PT2MM, y + 28 * PT2MM, NC.lineWarm, 0.9);
+  noteDots(ctx, s, x + 14 * PT2MM, y + 38 * PT2MM, x + w - 14 * PT2MM, y + h - 12 * PT2MM, 15 * PT2MM, 0.65 * PT2MM, NC.dotPrint);
+  noteText(ctx, s, '의사 엄마가 만든 오답노트 · 메모', x, g.footer, 7.8, 700, NC.navy, 'left');
+  var dtF = noteDateText();
+  if (dtF) noteText(ctx, s, dtF, x + f.w, g.footer, 8, 600, NC.navySoft, 'right');
+}
+
+function drawCompleteTwo(ctx, s, page, opts){
+  var g = NOTE2_GEO;
+  var total = (opts && opts.total) || 1;
+  var ps = (page.punchSide !== undefined) ? page.punchSide : currentPunchSide('complete2');
+  var f = noteFrame(ps);
+  drawPunchGuides(ctx, s, ps);
+  var plw = 212 * PT2MM, gap = 10 * PT2MM;
+  var bx0 = f.x + 14 * PT2MM, bw = f.w - 28 * PT2MM, solw = bw - plw - gap;
+  for (var k = 0; k < 2; k++){
+    var top = g.tops[k];
+    noteRoundRect(ctx, s, f.x, top, f.w, g.h, 10 * PT2MM, '#FFFFFF', NC.navy, 1.1);
+    drawNoteHeader(ctx, s, f.x, f.w, top, NOTE2_HEADER, (page.hdrs && page.hdrs[k]) || null);
+    var bt0 = top + NOTE2_HEADER.divider + 3.2;
+    var bh = (top + g.h - 14 * PT2MM) - bt0;
+    var it = page.items[k];
+    noteProblemPanel(ctx, s, it, bx0, bt0, plw, bh, 10.5, { align:'center', dotStep:18 * PT2MM, dotR:0.6 * PT2MM });
+    noteSolutionPanel(ctx, s, bx0 + plw + gap, bt0, solw, bh, 10.5, { step:18 * PT2MM, r:0.6 * PT2MM, color:NC.dotCool });
+  }
+  /* middle perforation: ✂ 절취선 (3공 가운데 구멍을 피해 가위는 그 오른쪽에) */
+  noteLine(ctx, s, 52 * PT2MM, CUT_Y, 574 * PT2MM, CUT_Y, NC.navy, 0.9, [3.2 * PT2MM, 3.2 * PT2MM]);
+  noteScissors(ctx, s, 36.8 * PT2MM, CUT_Y, 16 * PT2MM);
+  noteText(ctx, s, '절취선', 574 * PT2MM, CUT_Y - 2.2, 6.6, 500, NC.gray, 'right');
+  /* footer */
+  noteText(ctx, s, '의사 엄마가 만든 오답노트', f.x, g.footer, 7.4, 700, NC.navy, 'left');
+  noteText(ctx, s, '1회에 완벽 소화된 문제는 점선을 따라 뜯어 버리거나 아카이브에 보관하세요', PAGE_W / 2, g.footer, 7.2, 500, NC.foot, 'center');
+  var dt2 = noteDateText();
+  if (dt2) noteText(ctx, s, dt2, f.x + f.w, g.footer, 7.4, 600, NC.navySoft, 'right');
+}
+
+/* ============================================================
+   Sheet drawing (shared by preview, PNG, PDF)
+============================================================ */
+function drawReviewHeader(ctx, x, yTop, headerPx, s){
+  var box = 2.9 * s;
+  var fs = 3.0 * s;
+  ctx.save();
+  ctx.fillStyle = '#111214';
+  ctx.strokeStyle = '#111214';
+  ctx.lineWidth = Math.max(1, 0.24 * s);
+  ctx.font = '600 ' + fs + 'px ' + FONT;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  var cx = x;
+  var cy = yTop + headerPx * 0.52;
+  for (var n = 1; n <= 3; n++){
+    ctx.strokeRect(cx, cy - box / 2, box, box);
+    ctx.fillText(String(n), cx + box + 0.55 * s, cy + 0.12 * s);
+    cx += box + 0.55 * s + fs * 0.62 + 2.4 * s;
+  }
+  ctx.restore();
+}
+
+function drawSheet(ctx, page, s, opts){
+  var W = Math.ceil(PAGE_W * s), H = Math.ceil(PAGE_H * s);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, W, H);
+
+  if (page.mode === 'complete1'){ drawCompleteOne(ctx, s, page, opts); ctx.restore(); return; }
+  if (page.mode === 'duplexFiller'){ drawDuplexFiller(ctx, s, page, opts); ctx.restore(); return; }
+  if (page.mode === 'spreadLeft'){ drawSpreadLeft(ctx, s, page, opts); ctx.restore(); return; }
+  if (page.mode === 'spreadRight'){ drawSpreadRight(ctx, s, page, opts); ctx.restore(); return; }
+  if (page.mode === 'complete2'){ drawCompleteTwo(ctx, s, page, opts); ctx.restore(); return; }
+
+  if (page.placeholder){
+    ctx.fillStyle = '#8F959E';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '500 ' + (4.1 * s) + 'px ' + FONT;
+    ctx.fillText('문제 사진을 추가하면', 105 * s, 141.5 * s);
+    ctx.fillText('여기에 배치돼요', 105 * s, 148.8 * s);
+    ctx.restore();
+    return;
+  }
+
+  /* width indicator in the top margin */
+  if (opts && opts.mmLabel){
+    ctx.fillStyle = '#6B7078';
+    ctx.font = '500 ' + (2.7 * s) + 'px ' + FONT;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(opts.mmLabel, MARGIN * s, (MARGIN - 3.1) * s);
+  }
+
+  for (var i = 0; i < page.blocks.length; i++){
+    var b = page.blocks[i];
+    var x = b.x * s, y = b.y * s, w = b.w * s, h = b.h * s;
+    if (b.headerH > 0) drawReviewHeader(ctx, x + 0.4 * s, y, b.headerH * s, s);
+    if (b.item.proc){
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(b.item.proc, (b.x + b.ix) * s, (b.y + b.iy) * s, b.iw * s, b.ih * s);
+    }
+    if (opts && opts.cutlines){
+      ctx.save();
+      ctx.strokeStyle = '#40444B';
+      ctx.lineWidth = Math.max(1, 0.22 * s);
+      ctx.setLineDash([1.7 * s, 1.45 * s]);
+      var pad = 0.18 * s;
+      ctx.strokeRect(x + pad, y + pad, w - pad * 2, h - pad * 2);
+      ctx.restore();
+    }
+  }
+
+  /* page number in the bottom margin */
+  ctx.fillStyle = '#6B7078';
+  ctx.font = '500 ' + (2.7 * s) + 'px ' + FONT;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText((page.index + 1) + ' / ' + (opts ? opts.total : page.total), (PAGE_W / 2) * s, (PAGE_H - 3.3) * s);
+  ctx.restore();
+}
+
+/* ============================================================
+   Preview (single-page carousel, exact A4 proportions)
+============================================================ */
+function sheetOpts(){
+  return { mmLabel: fmtMm(layout.colW) + 'mm', cutlines: state.cutlines, total: layout.pages.length };
+}
+
+function syncPreview(){
+  var pages = layout.pages.length ? layout.pages : [{ placeholder:true, blocks:[] }];
+  var countChanged = pages.length !== currentSlides.length;
+  currentSlides = pages;
+  if (state.pageIndex > pages.length - 1) state.pageIndex = pages.length - 1;
+  if (state.pageIndex < 0) state.pageIndex = 0;
+
+  if (countChanged || carousel.children.length !== pages.length){
+    carousel.innerHTML = '';
+    for (var i = 0; i < pages.length; i++){
+      var slide = document.createElement('div');
+      slide.className = 'slide';
+      var cv = document.createElement('canvas');
+      cv.className = 'pageCanvas';
+      cv.setAttribute('role', 'img');
+      cv.setAttribute('aria-label', (i + 1) + '쪽 A4 미리보기');
+      slide.appendChild(cv);
+      carousel.appendChild(slide);
+    }
+    requestAnimationFrame(function(){
+      carousel.scrollLeft = state.pageIndex * (carousel.clientWidth + 12);
+    });
+  }
+  drawPreview();
+  updatePager();
+}
+
+function drawPreview(){
+  var cssW = carousel.clientWidth;
+  if (!cssW) return;
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  var W = Math.round(cssW * dpr);
+  var H = Math.round(W * PAGE_H / PAGE_W);
+  var cvs = carousel.querySelectorAll('canvas.pageCanvas');
+  var opts = sheetOpts();
+  for (var i = 0; i < cvs.length; i++){
+    var cv = cvs[i];
+    if (cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; }
+    var ctx = cv.getContext('2d');
+    drawSheet(ctx, currentSlides[i], W / PAGE_W, opts);
+  }
+}
+
+function updatePager(){
+  var count = layout.pages.length;
+  pageCountEl.textContent = '총 ' + count + '장';
+  if (!count){
+    pagePosEl.textContent = '–';
+    prevPageBtn.disabled = true; nextPageBtn.disabled = true;
+    syncPreviewControls();
+    return;
+  }
+  pagePosEl.textContent = (state.pageIndex + 1) + ' / ' + count;
+  prevPageBtn.disabled = state.pageIndex <= 0;
+  nextPageBtn.disabled = state.pageIndex >= count - 1;
+  syncPreviewControls();
+}
+
+var scrollLockUntil = 0;
+function goPage(i){
+  var count = currentSlides.length;
+  if (!count) return;
+  var idx = clamp(i, 0, count - 1);
+  state.pageIndex = idx;
+  scrollLockUntil = Date.now() + 650;
+  updatePager();
+  carousel.scrollTo({ left: idx * (carousel.clientWidth + 12), behavior:'smooth' });
+  scheduleCache();
+}
+
+var scrollTimer = 0;
+carousel.addEventListener('scroll', function(){
+  clearTimeout(scrollTimer);
+  scrollTimer = setTimeout(function(){
+    if (Date.now() < scrollLockUntil) return;
+    var unit = carousel.clientWidth + 12;
+    if (unit <= 12) return;
+    var idx = Math.round(carousel.scrollLeft / unit);
+    var clamped = clamp(idx, 0, currentSlides.length - 1);
+    if (clamped !== state.pageIndex){
+      state.pageIndex = clamped;
+      updatePager();
+      scheduleCache();
+    }
+  }, 90);
+}, { passive:true });
+
+prevPageBtn.addEventListener('click', function(){ goPage(state.pageIndex - 1); });
+nextPageBtn.addEventListener('click', function(){ goPage(state.pageIndex + 1); });
+
+var resizeTimer = 0;
+window.addEventListener('resize', function(){
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(function(){
+    drawPreview();
+    carousel.scrollLeft = state.pageIndex * (carousel.clientWidth + 12);
+    if (cropUI.open) layoutCropStage();
+  }, 140);
+});
+
+/* ============================================================
+   Problem list rendering
+============================================================ */
+function setSliderFill(input){
+  var min = +input.min || 0, max = +input.max || 100, v = +input.value;
+  var pct = max > min ? ((v - min) / (max - min)) * 100 : 0;
+  input.style.setProperty('--p', pct.toFixed(1) + '%');
+}
+
+function drawThumb(it){
+  if (!it.proc) return;
+  var art = itemListEl.querySelector('.item[data-id="' + it.id + '"]');
+  if (!art) return;
+  var cv = art.querySelector('canvas.thumb');
+  if (!cv) return;
+  var maxW = 96 * 2, maxH = 72 * 2;
+  var sc = Math.min(maxW / it.procW, maxH / it.procH);
+  var cw = Math.max(1, Math.round(it.procW * sc));
+  var ch = Math.max(1, Math.round(it.procH * sc));
+  cv.width = cw; cv.height = ch;
+  cv.style.width = (cw / 2) + 'px';
+  cv.style.height = (ch / 2) + 'px';
+  var ctx = cv.getContext('2d');
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, cw, ch);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(it.proc, 0, 0, cw, ch);
+}
+
+var HDR_SUBJ_CHIPS = [['__inherit__', '이전 그대로']].concat(SUBJECTS.map(function(sj){ return [sj, sj || '빈칸']; }));
+var hdrOpen = {};                     /* item.id → 헤더 패널 펼침 여부 (화면 상태) */
+function headerSummary(h){
+  var bits = [];
+  if (h.subj) bits.push(h.subj);
+  if (h.src) bits.push(h.src);
+  return bits.length ? bits.join(' · ') : '빈칸';
+}
+function renderList(){
+  cardListEl.hidden = state.items.length === 0;
+  elListCount.textContent = state.items.length + '개';
+  if (!state.items.length){ itemListEl.innerHTML = ''; return; }
+  var parts = [];
+  state.items.forEach(function(it, idx){
+    var hdr = resolveHeader(idx);
+    var hSum = headerSummary(hdr);
+    var ovr = headerOverridden(it);
+    var alInd = ALIGN_MODES.indexOf(it.align) >= 0;
+    var effAl = effectiveAlign(it);
+    var open = !!hdrOpen[it.id];
+    parts.push(
+      '<article class="item" data-id="' + esc(it.id) + '">' +
+        '<div class="itemMain">' +
+          '<button type="button" class="thumbBox" data-act="crop" aria-haspopup="dialog" aria-label="문제 ' + (idx + 1) + ' 사진 자르기"><canvas class="thumb" aria-hidden="true"></canvas></button>' +
+          '<div class="itemInfo">' +
+            '<div class="itemTitle"><span class="iName">문제 ' + (idx + 1) + '</span><span class="iSub">' + esc(it.label || '') + '</span></div>' +
+            '<div class="itemMeta"><span class="warn" hidden></span><span class="tag" hidden></span><span class="iDim quiet"></span></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="itemControls">' +
+          '<button type="button" class="chip" data-act="up" ' + (idx === 0 ? 'disabled' : '') + '>위로</button>' +
+          '<button type="button" class="chip" data-act="down" ' + (idx === state.items.length - 1 ? 'disabled' : '') + '>아래로</button>' +
+          '<button type="button" class="chip" data-act="rot">회전 90°</button>' +
+          '<button type="button" class="chip" data-act="crop" aria-haspopup="dialog">자르기</button>' +
+          (state.output === 'stickers' ? '<button type="button" class="chip" data-act="expand" aria-pressed="' + it.expand + '">2칸 확장 · ' + EXPAND_W + 'mm</button>' : '') +
+          '<button type="button" class="chip danger" data-act="del">삭제</button>' +
+        '</div>' +
+        (state.output === 'complete1' ?
+          '<div class="layoutRow"><span class="layoutLab">배치</span>' +
+            '<div class="seg layoutSeg" role="group" aria-label="문제 ' + (idx + 1) + ' 배치 방식">' +
+              [['auto', '자동'], ['tb', '상·하'], ['lr', '좌·우'], ['spread', '2쪽 펼침']].map(function(op){
+                var on = ((it.layout || 'auto') === op[0]);
+                return '<button type="button" data-act="layout" data-layout="' + op[0] + '" aria-pressed="' + on + '">' + op[1] + '</button>';
+              }).join('') +
+            '</div>' +
+          '</div>' : '') +
+        (state.output === 'complete1' ?
+          '<div class="alignRow itemAlignRow">' +
+            '<div class="alignHead"><span class="layoutLab">정렬</span><span class="alignState">' + (alInd ? '이 문제만' : '기본') + '</span></div>' +
+            '<div class="seg alignSeg" role="group" aria-label="문제 ' + (idx + 1) + ' 정렬">' +
+              ALIGN_MODES.map(function(m){
+                return '<button type="button" data-act="itemAlign" data-align="' + m + '" aria-pressed="' + (effAl === m ? 'true' : 'false') + '">' + ALIGN_LABELS[m] + '</button>';
+              }).join('') +
+            '</div>' +
+          '</div>' +
+          '<div class="alignResetRow"><button type="button" class="chip" data-act="alignReset"' + (alInd ? '' : ' hidden') + '>기본 정렬 따르기</button></div>' : '') +
+        (state.output !== 'stickers' ?
+          '<div class="itemHeader' + (open ? ' open' : '') + '">' +
+            '<button type="button" class="hdrToggle" data-act="hdrToggle" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+              '<span class="hdrLab">헤더</span>' +
+              '<span class="hdrSummary' + (hSum === '빈칸' ? ' blank' : '') + '">' + esc(hSum) + '</span>' +
+              '<span class="hdrBadge' + (ovr ? ' overridden' : '') + '">' + (ovr ? '이 문제부터 변경됨' : '위에서 이어짐') + '</span>' +
+              '<span class="hdrChev" aria-hidden="true">▾</span>' +
+            '</button>' +
+            '<div class="hdrPanel"' + (open ? '' : ' hidden') + '>' +
+              '<div class="hdrField">' +
+                '<span class="layoutLab">과목</span>' +
+                '<div class="pills-scroll hdrSubjScroll" role="group" aria-label="문제 ' + (idx + 1) + ' 헤더 과목">' +
+                  HDR_SUBJ_CHIPS.map(function(c){
+                    var on = (c[0] === '__inherit__') ? (it.subjectOverride === null || it.subjectOverride === undefined) : (it.subjectOverride === c[0]);
+                    return '<button type="button" class="chip" data-act="hdrSubj" data-subj="' + esc(c[0]) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(c[1]) + '</button>';
+                  }).join('') +
+                '</div>' +
+              '</div>' +
+              '<div class="hdrField">' +
+                '<label class="layoutLab" for="hdrSrc_' + esc(it.id) + '">시험명 · 문제집</label>' +
+                '<div class="srcRow">' +
+                  '<input class="textInput hdrSourceInput" id="hdrSrc_' + esc(it.id) + '" type="text" maxlength="40" placeholder="이 문제부터 바꿀 시험명·문제집" autocomplete="off" spellcheck="false" value="' + esc((it.sourceOverride !== null && it.sourceOverride !== undefined) ? it.sourceOverride : '') + '">' +
+                  '<button type="button" class="chip hdrBlankBtn" data-act="srcBlank" aria-pressed="' + (hdr.src ? 'false' : 'true') + '">빈칸</button>' +
+                '</div>' +
+                '<p class="hint hdrInheritHint">' + esc((ovr ? '이 문제부터 적용: ' : '위에서 이어받은 헤더: ') + hSum) + '</p>' +
+              '</div>' +
+              '<div class="hdrResetRow"><button type="button" class="chip" data-act="hdrReset"' + (ovr ? '' : ' hidden') + '>초기화(이전 그대로)</button></div>' +
+            '</div>' +
+          '</div>' : '') +
+      '</article>'
+    );
+  });
+  itemListEl.innerHTML = parts.join('');
+  state.items.forEach(drawThumb);
+  refreshListMeta();
+}
+
+function refreshListMeta(){
+  state.items.forEach(function(it, idx){
+    var art = itemListEl.querySelector('.item[data-id="' + it.id + '"]');
+    if (!art) return;
+    var nm = art.querySelector('.iName');
+    if (nm) nm.textContent = '문제 ' + (idx + 1);
+    var m = layout.metrics.get(it.id);
+    var dimEl = art.querySelector('.iDim'), warnEl = art.querySelector('.warn'), tagEl = art.querySelector('.tag');
+    if (m){
+      dimEl.textContent = fmtMm(m.w) + '×' + fmtMm(m.h) + 'mm';
+      if (m.warn){ warnEl.textContent = m.warn; warnEl.hidden = false; }
+      else warnEl.hidden = true;
+      if (m.note && tagEl){ tagEl.textContent = m.note; tagEl.hidden = false; }
+      else if (tagEl) tagEl.hidden = true;
+    } else {
+      dimEl.textContent = '';
+      warnEl.hidden = true;
+      if (tagEl) tagEl.hidden = true;
+    }
+    var up = art.querySelector('[data-act="up"]'), dn = art.querySelector('[data-act="down"]');
+    if (up) up.disabled = idx === 0;
+    if (dn) dn.disabled = idx === state.items.length - 1;
+  });
+  refreshItemControls();
+}
+
+/* 문제 카드 안의 문제별 헤더·정렬 UI를 상태에 맞춰 갱신 (DOM 재생성 없이 — 입력 중 포커스 유지) */
+function refreshItemControls(){
+  state.items.forEach(function(it, idx){
+    var art = itemListEl.querySelector('.item[data-id="' + it.id + '"]');
+    if (!art) return;
+    var hdr = resolveHeader(idx);
+    var hSum = headerSummary(hdr);
+    var ovr = headerOverridden(it);
+    var blankBtn = art.querySelector('[data-act="srcBlank"]');
+    if (blankBtn) blankBtn.setAttribute('aria-pressed', String(!hdr.src));
+    var sumEl = art.querySelector('.hdrSummary');
+    if (sumEl){ sumEl.textContent = hSum; sumEl.classList.toggle('blank', hSum === '빈칸'); }
+    var badge = art.querySelector('.hdrBadge');
+    if (badge){
+      badge.textContent = ovr ? '이 문제부터 변경됨' : '위에서 이어짐';
+      badge.classList.toggle('overridden', ovr);
+    }
+    $$('button[data-act="hdrSubj"]', art).forEach(function(b){
+      var v = b.dataset.subj;
+      var on = (v === '__inherit__') ? (it.subjectOverride === null || it.subjectOverride === undefined) : (it.subjectOverride === v);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    var hint = art.querySelector('.hdrInheritHint');
+    if (hint) hint.textContent = (ovr ? '이 문제부터 적용: ' : '위에서 이어받은 헤더: ') + hSum;
+    var hReset = art.querySelector('[data-act="hdrReset"]');
+    if (hReset) hReset.hidden = !ovr;
+    var inp = art.querySelector('.hdrSourceInput');
+    if (inp){
+      var rawSrc = (it.sourceOverride === null || it.sourceOverride === undefined) ? '' : String(it.sourceOverride);
+      if (document.activeElement !== inp && inp.value !== rawSrc) inp.value = rawSrc;
+    }
+    var alInd = ALIGN_MODES.indexOf(it.align) >= 0;
+    var effAl = effectiveAlign(it);
+    $$('button[data-act="itemAlign"]', art).forEach(function(b){
+      b.setAttribute('aria-pressed', String(b.dataset.align === effAl));
+    });
+    var st = art.querySelector('.alignState');
+    if (st) st.textContent = alInd ? '이 문제만' : '기본';
+    var aReset = art.querySelector('[data-act="alignReset"]');
+    if (aReset) aReset.hidden = !alInd;
+  });
+}
+
+function updateSpreadHint(){
+  var longs = (state.output === 'complete1') ? state.items.filter(function(it){ return isLongProblem(it) && resolvedLayout(it) !== 'spread'; }) : [];
+  if (!longs.length){ spreadRow.hidden = true; return; }
+  spreadRow.hidden = false;
+  spreadHint.textContent = '세로로 긴 문제 ' + longs.length + '개는 2쪽 펼침을 추천해요 · 문제 카드의 배치에서 바꿀 수 있어요.';
+  spreadAllBtn.textContent = longs.length + '개 모두 2쪽 펼침으로';
+}
+
+function updateMetaLine(){
+  if (state.output === 'complete1'){
+    var lrCount = state.items.filter(function(it){ return resolvedLayout(it) === 'lr'; }).length;
+    var spreadCount = state.items.filter(function(it){ return resolvedLayout(it) === 'spread'; }).length;
+    var bits1 = ['오답노트 완성 · 1장 1문제'];
+    if (lrCount) bits1.push('좌·우 ' + lrCount + '문제');
+    if (spreadCount) bits1.push('2쪽 펼침 ' + spreadCount + '문제');
+    if (state.duplex) bits1.push('양면 인쇄 맞춤');
+    bits1.push('A4 세로', layout.pages.length + '장');
+    if (state.duplex && layout.fillerCount) bits1.push('양면 정렬 여백 ' + layout.fillerCount + '장 포함');
+    sheetMetaEl.textContent = bits1.join(' · ');
+    updateSpreadHint();
+    return;
+  }
+  if (state.output === 'complete2'){
+    sheetMetaEl.textContent = '오답노트 완성 · 1장 2문제 절취형 · A4 세로 · ' + layout.pages.length + '장';
+    updateSpreadHint();
+    return;
+  }
+  var ps = PRESETS.find(function(p){ return p.id === state.preset; });
+  var bits = [ps ? ps.name : '직접 입력', fmtMm(layout.colW) + 'mm'];
+  if (state.cutlines) bits.push('절취 점선');
+  if (state.review) bits.push('회독 체크 □1 □2 □3');
+  sheetMetaEl.textContent = bits.join(' · ');
+  updateSpreadHint();
+}
+
+/* ============================================================
+   Layout commit
+============================================================ */
+function applyLayout(){
+  layout = (state.output === 'stickers') ? buildLayout() : buildCompleteLayout();
+  syncPreview();
+  refreshListMeta();
+  updateMetaLine();
+  updateExportStatus();
+  scheduleCache();
+}
+
+/* ============================================================
+   PDF (pure JS, PDF 1.4, DCTDecode JPEG per page) + PNG
+============================================================ */
+var cache = {
+  pdfKey:null, pdfBlob:null, pdfPromise:null, pdfPromiseKey:null,
+  pngKey:null, pngBlob:null
+};
+var cacheTimer = 0, cacheBusy = false, cacheAgain = false;
+
+function currentKey(){
+  return JSON.stringify({
+    out: state.output, punch: state.punch ? 1 : 0, pt: state.punchType === '2' ? 2 : 3,
+    dx: state.duplex ? 1 : 0, dpa: duplexActive() ? 1 : 0,
+    fd: state.footDate ? 1 : 0, day: noteDateText(),
+    sb: state.subject || '', sn: (state.sourceName || '').trim(), al: curAlign(),
+    mm:layout.colW, rv:state.review ? 1 : 0, cl:state.cutlines ? 1 : 0,
+    p:layout.pages.map(function(p){
+      if (p.mode === 'duplexFiller') return ['duplexFiller', p.index, p.punchSide || ''];
+      if (p.mode === 'complete1' || p.mode === 'spreadLeft' || p.mode === 'spreadRight'){
+        var h = p.hdr || { subj:'', src:'' };
+        return [p.mode, p.item.id, p.item.version, p.layout || '', p.punchSide || '', h.subj || '', h.src || '', p.align || effectiveAlign(p.item)];
+      }
+      if (p.mode === 'complete2'){
+        var hd = (p.hdrs || []).map(function(hh){ return [ (hh && hh.subj) || '', (hh && hh.src) || '' ]; });
+        return ['complete2', p.punchSide || '', p.items.map(function(it){ return it ? [it.id, it.version] : 0; }), hd];
+      }
+      return p.blocks.map(function(b){
+        return [b.item.id, b.item.version, Math.round(b.w * 100), Math.round(b.h * 100), Math.round(b.iw * 100), Math.round(b.ih * 100)];
+      });
+    })
+  });
+}
+
+function updateExportStatus(){
+  var has = layout.pages.length > 0;
+  pdfBtn.disabled = !has;
+  pngBtn.disabled = !has;
+  if (!has){
+    exportStatus.textContent = '문제 사진을 추가하면 A4 PDF로 저장할 수 있어요.';
+    return;
+  }
+  var key = currentKey();
+  if (cache.pdfKey === key && cache.pdfBlob){
+    var kb = Math.max(1, Math.round(cache.pdfBlob.size / 1024));
+    exportStatus.textContent = 'PDF 준비됨 · ' + layout.pages.length + '장 · ' + kb + 'KB · A4 210×297mm · ' + DPI + 'dpi';
+  } else {
+    exportStatus.textContent = 'PDF를 준비하고 있어요… 잠시만요';
+  }
+}
+
+function scheduleCache(){
+  clearTimeout(cacheTimer);
+  cacheTimer = setTimeout(prepareCache, 420);
+}
+
+function canvasToBlob(canvas, type, q){
+  return new Promise(function(resolve){
+    if (canvas.toBlob){
+      canvas.toBlob(function(b){ resolve(b); }, type, q);
+    } else {
+      resolve(dataUrlToBlob(canvas.toDataURL(type, q)));
+    }
+  });
+}
+function dataUrlToBlob(dataUrl){
+  var parts = dataUrl.split(',');
+  var mime = (parts[0].match(/:(.*?);/) || [])[1] || 'application/octet-stream';
+  var bin = atob(parts[1]);
+  var arr = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], { type:mime });
+}
+
+function pagePixelSize(){
+  var pxPerMm = DPI / 25.4;
+  return {
+    pxPerMm:pxPerMm,
+    W:Math.round(PAGE_W * pxPerMm),
+    H:Math.round(PAGE_H * pxPerMm)
+  };
+}
+
+function renderPageCanvas(page, opts){
+  var sz = pagePixelSize();
+  var c = document.createElement('canvas');
+  c.width = sz.W; c.height = sz.H;
+  var ctx = c.getContext('2d', { alpha:false });
+  drawSheet(ctx, page, sz.W / PAGE_W, opts);
+  return c;
+}
+
+function assemblePdf(imgW, imgH, jpegs, duplex){
+  var enc = new TextEncoder();
+  var chunks = [], len = 0;
+  function put(u){
+    var b = (typeof u === 'string') ? enc.encode(u) : u;
+    chunks.push(b); len += b.length;
+  }
+  put('%PDF-1.4\n');
+  put(new Uint8Array([0x25, 0xE2, 0xE3, 0xCF, 0xD3, 0x0A]));
+  var n = jpegs.length;
+  var totalObjs = 2 + n * 3;
+  var offsets = new Array(totalObjs + 1).fill(0);
+  function startObj(num){ offsets[num] = len; put(num + ' 0 obj\n'); }
+  function endObj(){ put('endobj\n'); }
+
+  startObj(1);
+  put('<< /Type /Catalog /Pages 2 0 R' +
+      (duplex ? ' /ViewerPreferences << /Duplex /DuplexFlipLongEdge >>' : '') +
+      ' >>\n');
+  endObj();
+
+  var kids = [];
+  for (var i = 0; i < n; i++) kids.push((3 + i * 3) + ' 0 R');
+  startObj(2);
+  put('<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + n + ' >>\n');
+  endObj();
+
+  for (var k = 0; k < n; k++){
+    var pNum = 3 + k * 3, cNum = 4 + k * 3, iNum = 5 + k * 3;
+    startObj(pNum);
+    put('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + PDF_W + ' ' + PDF_H + '] ' +
+        '/Resources << /ProcSet [/PDF /ImageC] /XObject << /Im0 ' + iNum + ' 0 R >> >> ' +
+        '/Contents ' + cNum + ' 0 R >>\n');
+    endObj();
+
+    var content = 'q\n' + PDF_W + ' 0 0 ' + PDF_H + ' 0 0 cm\n/Im0 Do\nQ';
+    startObj(cNum);
+    put('<< /Length ' + content.length + ' >>\nstream\n');
+    put(content);
+    put('\nendstream\n');
+    endObj();
+
+    var jpg = jpegs[k];
+    startObj(iNum);
+    put('<< /Type /XObject /Subtype /Image /Width ' + imgW + ' /Height ' + imgH +
+        ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpg.length + ' >>\nstream\n');
+    put(jpg);
+    put('\nendstream\n');
+    endObj();
+  }
+
+  var xrefPos = len;
+  var xref = 'xref\n0 ' + (totalObjs + 1) + '\n0000000000 65535 f \n';
+  for (var o = 1; o <= totalObjs; o++){
+    xref += ('0000000000' + offsets[o]).slice(-10) + ' 00000 n \n';
+  }
+  put(xref);
+  put('trailer\n<< /Size ' + (totalObjs + 1) + ' /Root 1 0 R >>\nstartxref\n' + xrefPos + '\n%%EOF\n');
+  return new Blob(chunks, { type:'application/pdf' });
+}
+
+async function buildPdfBlob(pages, opts){
+  var sz = pagePixelSize();
+  var jpegs = [];
+  for (var i = 0; i < pages.length; i++){
+    var c = renderPageCanvas(pages[i], opts);
+    var blob = await canvasToBlob(c, 'image/jpeg', 0.9);
+    c.width = 0; c.height = 0;
+    jpegs.push(new Uint8Array(await blob.arrayBuffer()));
+    await yieldUI();
+  }
+  return assemblePdf(sz.W, sz.H, jpegs, !!(opts && opts.duplex));
+}
+
+function ensurePdf(){
+  var key = currentKey();
+  if (cache.pdfKey === key && cache.pdfBlob) return Promise.resolve(cache.pdfBlob);
+  if (cache.pdfPromise && cache.pdfPromiseKey === key) return cache.pdfPromise;
+  var pagesSnap = layout.pages.map(function(p){
+    if (p.mode === 'duplexFiller') return { mode:p.mode, index:p.index, total:p.total, punchSide:p.punchSide };
+    if (p.mode === 'complete2') return { mode:p.mode, index:p.index, total:p.total, items:p.items.slice(), hdrs:p.hdrs ? p.hdrs.slice() : null, punchSide:p.punchSide };
+    if (p.mode) return { mode:p.mode, index:p.index, total:p.total, item:p.item, layout:p.layout, punchSide:p.punchSide, hdr:p.hdr || null, align:p.align || null };
+    return { placeholder:p.placeholder, index:p.index, total:p.total, blocks:p.blocks.slice() };
+  });
+  var opts = { mmLabel: fmtMm(layout.colW) + 'mm', cutlines: state.cutlines, total: pagesSnap.length, duplex: duplexActive() };
+  cache.pdfPromiseKey = key;
+  var p = buildPdfBlob(pagesSnap, opts).then(function(blob){
+    if (cache.pdfPromiseKey === key){ cache.pdfPromise = null; cache.pdfPromiseKey = null; }
+    if (currentKey() === key){ cache.pdfKey = key; cache.pdfBlob = blob; updateExportStatus(); }
+    return blob;
+  }).catch(function(err){
+    if (cache.pdfPromiseKey === key){ cache.pdfPromise = null; cache.pdfPromiseKey = null; }
+    console.error(err);
+    return null;
+  });
+  cache.pdfPromise = p;
+  return p;
+}
+
+async function buildPagePng(idx){
+  var page = layout.pages[idx];
+  if (!page) return null;
+  var c = renderPageCanvas(page, {
+    mmLabel: fmtMm(layout.colW) + 'mm',
+    cutlines: state.cutlines,
+    total: layout.pages.length
+  });
+  var blob = await canvasToBlob(c, 'image/png');
+  c.width = 0; c.height = 0;
+  return blob;
+}
+
+async function prepareCache(){
+  if (cacheBusy){ cacheAgain = true; return; }
+  cacheBusy = true;
+  try {
+    for (var tries = 0; tries < 4; tries++){
+      cacheAgain = false;
+      if (!layout.pages.length) break;
+      var key = currentKey();
+      if (cache.pdfKey !== key){ await ensurePdf(); }
+      if (cacheAgain || (layout.pages.length && cache.pdfKey !== currentKey())) continue;
+      var idx = state.pageIndex;
+      var pkey = currentKey() + '#' + idx;
+      if (cache.pngKey !== pkey){
+        var blob = await buildPagePng(idx);
+        if (blob && (currentKey() + '#' + state.pageIndex) === pkey){
+          cache.pngKey = pkey; cache.pngBlob = blob;
+        }
+      }
+      if (cacheAgain || (layout.pages.length && cache.pdfKey !== currentKey())) continue;
+      break;
+    }
+  } finally {
+    cacheBusy = false;
+    updateExportStatus();
+    if (cacheAgain) { cacheAgain = false; scheduleCache(); }
+  }
+}
+
+function dateStamp(){
+  var d = new Date();
+  var p = function(n){ return (n < 10 ? '0' : '') + n; };
+  return '' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate());
+}
+function outFilePrefix(){
+  if (state.output === 'complete1') return '오답노트_완성_1장1문제';
+  if (state.output === 'complete2') return '오답노트_완성_1장2문제';
+  return '오답노트_풀칠용';
+}
+function pdfFileName(){ return outFilePrefix() + '_' + dateStamp() + '.pdf'; }
+function pngFileName(idx){ return outFilePrefix() + '_' + dateStamp() + '_' + (idx + 1) + '쪽.png'; }
+
+function triggerDownload(blob, name){
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function(){ a.remove(); URL.revokeObjectURL(url); }, 60000);
+}
+
+pdfBtn.addEventListener('click', async function(){
+  if (pdfBtn.disabled || !layout.pages.length) return;
+  var key = currentKey();
+  if (cache.pdfKey === key && cache.pdfBlob){
+    triggerDownload(cache.pdfBlob, pdfFileName());
+    return;
+  }
+  toast('PDF를 마무리하고 있어요');
+  var blob = await ensurePdf();
+  if (!blob){
+    toast('PDF를 만들지 못했어요. 다시 한번 눌러 주세요');
+    return;
+  }
+  triggerDownload(blob, pdfFileName());
+});
+
+pngBtn.addEventListener('click', async function(){
+  if (pngBtn.disabled || !layout.pages.length) return;
+  var idx = state.pageIndex;
+  var pkey = currentKey() + '#' + idx;
+  if (cache.pngKey === pkey && cache.pngBlob){
+    triggerDownload(cache.pngBlob, pngFileName(idx));
+    return;
+  }
+  toast('PNG를 준비하고 있어요');
+  var blob = await buildPagePng(idx);
+  if (blob){
+    cache.pngKey = pkey; cache.pngBlob = blob;
+    triggerDownload(blob, pngFileName(idx));
+  }
+});
+
+/* ============================================================
+   Sample problems (crisp Korean math problem cards drawn on canvas)
+============================================================ */
+function sampleCanvas(W, H){
+  var c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  var ctx = c.getContext('2d');
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#111111';
+  ctx.strokeStyle = '#111111';
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left';
+  return { c:c, ctx:ctx };
+}
+
+function drawPieceLine(ctx, x, baseline, pieces, px){
+  var cx = x;
+  var mainFont = '500 ' + px + 'px "Pretendard", "Noto Sans KR", system-ui, sans-serif';
+  var fracFont = '500 ' + Math.round(px * 0.8) + 'px "Pretendard", "Noto Sans KR", system-ui, sans-serif';
+  for (var i = 0; i < pieces.length; i++){
+    var p = pieces[i];
+    if (typeof p === 'string'){
+      ctx.font = mainFont;
+      ctx.fillText(p, cx, baseline);
+      cx += ctx.measureText(p).width;
+    } else if (p.frac){
+      var num = p.frac[0], den = p.frac[1];
+      ctx.font = fracFont;
+      var wn = ctx.measureText(num).width, wd = ctx.measureText(den).width;
+      var fw = Math.max(wn, wd) + Math.round(px * 0.34);
+      ctx.fillText(num, cx + (fw - wn) / 2, baseline - px * 0.40);
+      ctx.fillRect(cx + px * 0.06, baseline - px * 0.30, fw - px * 0.12, Math.max(1.6, px * 0.055));
+      ctx.fillText(den, cx + (fw - wd) / 2, baseline + px * 0.40);
+      cx += fw + px * 0.12;
+    }
+  }
+  return cx;
+}
+
+function makeSample78(){
+  var S = sampleCanvas(960, 640), ctx = S.ctx;
+  ctx.font = '800 62px "Pretendard", "Noto Sans KR", system-ui, sans-serif';
+  ctx.fillText('78', 50, 96);
+  ctx.font = '500 19px "Pretendard", "Noto Sans KR", system-ui, sans-serif';
+  ctx.fillStyle = '#33363B';
+  ctx.fillText('[2025년 9월 고2 29번/4점]', 154, 80);
+  ctx.fillStyle = '#111111';
+
+  var px = 27, lh = 43, x0 = 56, y = 150;
+  drawPieceLine(ctx, x0, y, ['두 함수 f(x)= ', { frac:['3','a'] }, '|x−3|−b, g(x)=sin ', { frac:['π','b'] }, 'x+3이'], px); y += lh;
+  drawPieceLine(ctx, x0, y, ['다음 조건을 만족시키도록 하는 두 자연수 a, b의'], px); y += lh;
+  drawPieceLine(ctx, x0, y, ['순서쌍 (a, b)에 대하여 2a+b의 최댓값을 M, 최솟값을'], px); y += lh;
+  drawPieceLine(ctx, x0, y, ['m이라 할 때, Mm의 값을 구하시오.'], px);
+
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#111111';
+  ctx.strokeRect(62, 340, 700, 258);
+  var bpx = 25, blh = 43, bx2 = 96, by2 = 390;
+  drawPieceLine(ctx, bx2, by2, ['(가) 함수 y=f(g(x))의 그래프는 직선 x=3에'], bpx); by2 += blh;
+  drawPieceLine(ctx, bx2 + 76, by2, ['대하여 대칭이다.'], bpx); by2 += blh + 6;
+  drawPieceLine(ctx, bx2, by2, ['(나) 0 ≤ x ≤ 6일 때, 함수 y=g(f(x))의'], bpx); by2 += blh;
+  drawPieceLine(ctx, bx2 + 76, by2, ['그래프가 직선 y=3과 만나는 점의 개수는'], bpx); by2 += blh;
+  drawPieceLine(ctx, bx2 + 76, by2, ['3이다.'], bpx);
+  return S.c;
+}
+
+function makeSample73(){
+  var S = sampleCanvas(960, 480), ctx = S.ctx;
+  ctx.font = '800 62px "Pretendard", "Noto Sans KR", system-ui, sans-serif';
+  ctx.fillText('73', 50, 96);
+  ctx.font = '500 19px "Pretendard", "Noto Sans KR", system-ui, sans-serif';
+  ctx.fillStyle = '#33363B';
+  ctx.fillText('[2026년 10월 고2 29번/4점]', 154, 80);
+  ctx.fillStyle = '#111111';
+
+  var px = 26, lh = 42, x0 = 56, y = 150;
+  drawPieceLine(ctx, x0, y, ['상수 k (k > 1)에 대하여 열린구간 (0, 4)에서 정의된'], px); y += lh;
+  drawPieceLine(ctx, x0, y, ['함수 f(x)=k sin ', { frac:['π','4'] }, 'x가 있다. 곡선 y=f(x)가'], px); y += lh;
+  drawPieceLine(ctx, x0, y, ['함수 y=tan ', { frac:['π','4'] }, 'x의 그래프와 만나는 점을 A라 하자.'], px); y += lh;
+  drawPieceLine(ctx, x0, y, ['곡선 y=f(x)가 직선 y=1과 만나는 서로 다른 두 점을'], px); y += lh;
+  drawPieceLine(ctx, x0, y, ['y축에 가까운 순서대로 B, C라 하면 직선 AC의 기울기가'], px); y += lh;
+  drawPieceLine(ctx, x0, y, ['−2이고 선분 AB의 중점의 좌표가 (p, q)이다.'], px); y += lh;
+  drawPieceLine(ctx, x0, y, ['k² + p + q의 값을 구하시오.'], px);
+  return S.c;
+}
+
+function refreshCount(){
+  elCountText.textContent = state.items.length + '개';
+  elListCount.textContent = state.items.length + '개';
+}
+
+function addSampleItems(){
+  if (state.items.length + 2 > MAX_ITEMS){ toast('문제는 ' + MAX_ITEMS + '개까지 넣을 수 있어요'); return; }
+  var s1 = makeSample78(), s2 = makeSample73();
+  var a = createItem(s1, s1.width, s1.height, '샘플 · 78번 (함수)');
+  var b = createItem(s2, s2.width, s2.height, '샘플 · 73번 (삼각함수)');
+  [a, b].forEach(function(it){ state.items.push(it); autoCropItem(it); });
+  refreshCount();
+  renderList();
+  markAllDirty();
+  toast('샘플 문제 2개를 넣었어요');
+}
+
+/* ============================================================
+   Photo upload
+============================================================ */
+function loadImageFile(file){
+  return new Promise(function(resolve, reject){
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function(){ resolve({ img:img, url:url }); };
+    img.onerror = function(){ URL.revokeObjectURL(url); reject(new Error('decode')); };
+    img.src = url;
+  });
+}
+
+async function addFiles(fileList){
+  var files = Array.prototype.slice.call(fileList || []);
+  var ok = files.filter(function(f){
+    return (f.type && f.type.indexOf('image/') === 0) || /\.(jpe?g|png|webp|heic|heif|gif|bmp)$/i.test(f.name || '');
+  });
+  if (!ok.length){ toast('이미지 파일을 골라 주세요'); return; }
+  if (state.items.length >= MAX_ITEMS){ toast('문제는 ' + MAX_ITEMS + '개까지 넣을 수 있어요'); return; }
+  addBtn.disabled = true;
+  addBtn.textContent = '불러오는 중…';
+  var added = 0, failed = 0;
+  for (var i = 0; i < ok.length; i++){
+    if (state.items.length >= MAX_ITEMS){ failed++; continue; }
+    try {
+      var res = await loadImageFile(ok[i]);
+      var w = res.img.naturalWidth || res.img.width, h = res.img.naturalHeight || res.img.height;
+      if (!w || !h) throw new Error('empty');
+      var it = createItem(res.img, w, h, shorten(ok[i].name || '사진', 30), res.url);
+      state.items.push(it);
+      autoCropItem(it);
+      added++;
+      await yieldUI();
+    } catch (e) {
+      failed++;
+    }
+  }
+  addBtn.disabled = false;
+  addBtn.textContent = '사진 추가';
+  refreshCount();
+  if (added){
+    renderList();
+    markAllDirty();
+  }
+  if (added && failed) toast('사진 ' + added + '장 추가 · ' + failed + '장은 열지 못했어요');
+  else if (added) toast('사진 ' + added + '장을 추가했어요');
+  else if (failed) toast('사진을 열지 못했어요 (HEIC는 아이폰에서 열려요)');
+}
+
+addBtn.addEventListener('click', function(){ fileInput.click(); });
+fileInput.addEventListener('change', function(){
+  var files = Array.prototype.slice.call(fileInput.files || []);
+  fileInput.value = '';
+  addFiles(files);
+});
+sampleBtn.addEventListener('click', function(){ addSampleItems(); });
+
+/* ============================================================
+   Settings controls
+============================================================ */
+function buildPresetPills(){
+  presetPillsEl.innerHTML = PRESETS.map(function(p){
+    return '<button type="button" class="pill" data-preset="' + p.id + '" aria-pressed="false">' + esc(p.label) + '</button>';
+  }).join('');
+}
+/* 헤더 정보: 과목 선택 칩 (빈칸 = 기본) */
+function buildSubjectPills(){
+  subjectPillsEl.innerHTML = SUBJECTS.map(function(sj){
+    return '<button type="button" class="pill" data-subj="' + esc(sj) + '" aria-pressed="false">' + esc(sj || '빈칸') + '</button>';
+  }).join('');
+}
+function syncSubjectPills(){
+  $$('button[data-subj]', subjectPillsEl).forEach(function(b){
+    b.setAttribute('aria-pressed', String((b.dataset.subj || '') === (state.subject || '')));
+  });
+}
+subjectPillsEl.addEventListener('click', function(e){
+  var b = e.target.closest('button[data-subj]');
+  if (!b) return;
+  var v = b.dataset.subj || '';
+  var hasItems = state.items.length > 0;
+  var curIdx = hasItems ? currentPreviewItemIndex() : -1;
+  if (!hasItems || curIdx <= 0){
+    /* 문제가 없거나 1쪽(문제 1)을 보는 중: 전역 기본 헤더를 바꾸고 문제 1의 override는 지운다 → 1부터 뒤 전체에 적용 */
+    var it0 = state.items[0];
+    var hadOvr = !!(it0 && it0.subjectOverride !== null && it0.subjectOverride !== undefined);
+    if (state.subject === v && !hadOvr) return;
+    state.subject = v;
+    if (it0) it0.subjectOverride = null;
+    savePref(KEYS.subject, v);
+    refreshItemControls();
+    applyLayout();
+    toast(v ? '과목을 ' + v + '(으)로 적었어요' + (hasItems ? ' · 문제 1부터 뒤 전체에 적용돼요' : '') : '과목을 빈칸으로 뒀어요');
+  } else {
+    /* 2쪽(문제 k) 이상: 이 문제부터 뒤로만 적용 — 앞 문제는 건드리지 않는다 */
+    var it = state.items[curIdx];
+    if (resolveHeader(curIdx).subj === v) return;
+    it.subjectOverride = v;
+    refreshItemControls();
+    applyLayout();
+    toast('문제 ' + (curIdx + 1) + '부터 과목을 ' + (v || '빈칸') + '(으)로 바꿨어요 · 앞 문제는 그대로예요');
+  }
+});
+function applyMainSourceEdit(persistNow){
+  var val = sourceInput.value.slice(0, 40);
+  var hasItems = state.items.length > 0;
+  var curIdx = hasItems ? currentPreviewItemIndex() : -1;
+  if (!hasItems || curIdx <= 0){
+    state.sourceName = val;
+    if (state.items[0]) state.items[0].sourceOverride = null;
+    if (persistNow) savePref(KEYS.sourceName, state.sourceName);
+    else savePrefDebounced(KEYS.sourceName, state.sourceName);
+  } else {
+    state.items[curIdx].sourceOverride = val;
+  }
+  refreshItemControls();
+  if (persistNow) applyLayout();
+  else { syncPreviewControls(); applyLayoutDebounced(); }
+}
+sourceInput.addEventListener('input', function(){
+  applyMainSourceEdit(false);
+});
+sourceInput.addEventListener('change', function(){
+  applyMainSourceEdit(true);
+});
+/* 시험명·문제집 '빈칸' 칩 — 1쪽(문제 1)이면 전역 기본값을 비우고, k쪽(문제 k)이면 그 문제부터 명시적 빈칸('')으로 이어지게 한다 */
+srcBlankBtn.addEventListener('click', function(){
+  var hasItems = state.items.length > 0;
+  var curIdx = hasItems ? currentPreviewItemIndex() : -1;
+  if (!hasItems || curIdx <= 0){
+    var it0 = state.items[0];
+    var hadOvr = !!(it0 && it0.sourceOverride !== null && it0.sourceOverride !== undefined);
+    if ((state.sourceName || '') === '' && !hadOvr) return;
+    state.sourceName = '';
+    if (it0) it0.sourceOverride = null;
+    savePref(KEYS.sourceName, '');
+    sourceInput.value = '';
+    refreshItemControls();
+    applyLayout();
+    toast(hasItems ? '시험명·문제집을 빈칸으로 뒀어요 · 문제 1부터 뒤 전체에 적용돼요' : '시험명·문제집을 빈칸으로 뒀어요');
+  } else {
+    var it = state.items[curIdx];
+    if (!it || resolveHeader(curIdx).src === '') return;
+    it.sourceOverride = '';
+    refreshItemControls();
+    applyLayout();
+    toast('문제 ' + (curIdx + 1) + '부터 시험명·문제집을 빈칸으로 바꿨어요 · 앞 문제는 그대로예요');
+  }
+});
+function syncPills(){
+  $$('.pill', presetPillsEl).forEach(function(b){
+    b.setAttribute('aria-pressed', String(b.dataset.preset === state.preset));
+  });
+  customRow.hidden = state.preset !== 'custom';
+  customInput.value = String(state.customMm);
+}
+function setPreset(id){
+  if (!PRESETS.some(function(p){ return p.id === id; })) return;
+  state.preset = id;
+  syncPills();
+  if (id === 'custom') { /* keep current customMm */ }
+  applyLayout();
+}
+presetPillsEl.addEventListener('click', function(e){
+  var b = e.target.closest('button[data-preset]');
+  if (!b) return;
+  setPreset(b.dataset.preset);
+  savePref(KEYS.preset, state.preset);
+});
+
+var applyLayoutDebounced = debounce(function(){ applyLayout(); }, 120);
+function commitCustom(){
+  var v = parseInt(customInput.value, 10);
+  if (!isFinite(v)) v = state.customMm;
+  var c = clamp(v, 50, 190);
+  if (state.preset === 'custom') customInput.value = String(c);
+  state.customMm = c;
+  savePref(KEYS.customMm, c);
+  applyLayout();
+}
+customInput.addEventListener('input', function(){
+  var v = parseInt(customInput.value, 10);
+  if (!isFinite(v)) return;
+  var c = clamp(v, 50, 190);
+  state.customMm = c;
+  savePrefDebounced(KEYS.customMm, c);
+  if (state.preset === 'custom') applyLayoutDebounced();
+});
+customInput.addEventListener('change', function(){
+  if (state.preset !== 'custom') return;
+  commitCustom();
+});
+
+function syncSeg(){
+  $$('button[data-f]', filterSeg).forEach(function(b){
+    b.setAttribute('aria-pressed', String(b.dataset.f === state.filter));
+  });
+}
+filterSeg.addEventListener('click', function(e){
+  var b = e.target.closest('button[data-f]');
+  if (!b) return;
+  var f = b.dataset.f;
+  if (f === state.filter) return;
+  state.filter = f;
+  savePref(KEYS.filter, f);
+  syncSeg();
+  markAllDirty();
+});
+
+var markAllDirtyDebounced = debounce(markAllDirty, 90);
+contrastEl.addEventListener('input', function(){
+  state.contrast = clamp(+contrastEl.value, 0, 100);
+  contrastOut.textContent = String(state.contrast);
+  setSliderFill(contrastEl);
+  savePrefDebounced(KEYS.contrast, state.contrast);
+  markAllDirtyDebounced();
+});
+
+cutToggle.addEventListener('click', function(){
+  state.cutlines = !state.cutlines;
+  cutToggle.setAttribute('aria-checked', String(state.cutlines));
+  savePref(KEYS.cutlines, state.cutlines ? '1' : '0');
+  applyLayout();
+});
+reviewToggle.addEventListener('click', function(){
+  state.review = !state.review;
+  reviewToggle.setAttribute('aria-checked', String(state.review));
+  savePref(KEYS.review, state.review ? '1' : '0');
+  applyLayout();
+});
+
+/* ============================================================
+   Output mode (오답노트 완성 · 1장 1문제 / 2문제 절취형 / 문제만 모아 풀칠용) + 타공 여백
+============================================================ */
+function syncOutputUI(){
+  $$('.modeBtn', outModePillsEl).forEach(function(b){
+    b.setAttribute('aria-pressed', String(b.dataset.out === state.output));
+  });
+  var stickers = state.output === 'stickers';
+  presetField.hidden = !stickers;
+  cutToggle.hidden = !stickers;
+  reviewToggle.hidden = !stickers;
+  punchToggle.hidden = stickers;
+  punchToggle.setAttribute('aria-checked', String(!!state.punch));
+  punchTypeRow.hidden = stickers || !state.punch;
+  var duplexable = state.output === 'complete1';
+  duplexToggle.hidden = !duplexable;
+  duplexHint.hidden = !duplexable;
+  duplexToggle.setAttribute('aria-checked', String(!!state.duplex));
+  footDateToggle.hidden = stickers;
+  footDateToggle.setAttribute('aria-checked', String(!!state.footDate));
+  cardHeaderInfo.hidden = stickers;
+  var alignable = state.output === 'complete1';
+  alignRow.hidden = !alignable;
+  alignHint.hidden = !alignable;
+  $$('button[data-punch]', punchTypeSeg).forEach(function(b){
+    b.setAttribute('aria-pressed', String(b.dataset.punch === state.punchType));
+  });
+  punchSub.textContent = '타공 구멍이 문제·헤더를 가리지 않게 · ' + (state.punchType === '2' ? '2공 표준 간격(80mm)' : '3공 표준 간격(108mm)') + ' 가이드';
+  syncPreviewControls();
+}
+function setOutputMode(m){
+  if (OUTPUT_MODES.indexOf(m) < 0 || state.output === m) return;
+  state.output = m;
+  savePref(KEYS.output, m);
+  state.pageIndex = 0;
+  syncOutputUI();
+  renderList();
+  applyLayout();
+}
+outModePillsEl.addEventListener('click', function(e){
+  var b = e.target.closest('button[data-out]');
+  if (!b) return;
+  setOutputMode(b.dataset.out);
+});
+punchToggle.addEventListener('click', function(){
+  state.punch = !state.punch;
+  punchToggle.setAttribute('aria-checked', String(state.punch));
+  savePref(KEYS.punch, state.punch ? '1' : '0');
+  syncOutputUI();
+  applyLayout();
+});
+duplexToggle.addEventListener('click', function(){
+  state.duplex = !state.duplex;
+  duplexToggle.setAttribute('aria-checked', String(state.duplex));
+  savePref(KEYS.duplex, state.duplex ? '1' : '0');
+  syncOutputUI();
+  applyLayout();
+  toast(state.duplex ? '양면 인쇄 맞춤을 켰어요 · 양면(긴 쪽 넘김)으로 정렬해요' : '양면 인쇄 맞춤을 껐어요 · 단면 기준으로 배치해요');
+});
+alignSeg.addEventListener('click', function(e){
+  var b = e.target.closest('button[data-align]');
+  if (!b) return;
+  var v = b.dataset.align;
+  if (ALIGN_MODES.indexOf(v) < 0) return;
+  var hasItems = state.items.length > 0;
+  var curIdx = hasItems ? currentPreviewItemIndex() : -1;
+  if (hasItems && state.output === 'complete1' && curIdx > 0){
+    /* 2쪽(문제 k) 이상: 이 문제만 정렬을 바꾼다 — 앞·뒤 문제는 그대로 */
+    var it = state.items[curIdx];
+    if (effectiveAlign(it) === v) return;
+    it.align = v;
+    refreshItemControls();
+    applyLayout();
+    toast('문제 ' + (curIdx + 1) + ' 정렬을 ' + ALIGN_LABELS[v] + '으로 바꿨어요 · 다른 문제는 그대로예요');
+  } else {
+    /* 문제가 없거나 1쪽(문제 1)을 보는 중: 기본 정렬을 바꾸고 문제 1의 override는 지운다 */
+    var it0 = state.items[0];
+    var hadItemAlign = !!(it0 && ALIGN_MODES.indexOf(it0.align) >= 0);
+    if (state.align === v && !hadItemAlign) return;
+    state.align = v;
+    if (it0) it0.align = null;
+    savePref(KEYS.align, v);
+    refreshItemControls();
+    applyLayout();
+    toast(hasItems
+      ? '문제 1 정렬을 ' + ALIGN_LABELS[v] + '으로 바꿨어요 · 따로 고른 문제가 없으면 뒤 문제도 함께 바뀌어요'
+      : '기본 문제 정렬을 ' + ALIGN_LABELS[v] + '으로 바꿨어요');
+  }
+});
+headerResetBtn.addEventListener('click', function(){
+  if (!state.items.length) return;
+  var curIdx = currentPreviewItemIndex();
+  if (curIdx <= 0) return;
+  var it = state.items[curIdx];
+  if (!headerOverridden(it)) return;
+  it.subjectOverride = null;
+  it.sourceOverride = null;
+  refreshItemControls();
+  applyLayout();
+  toast('문제 ' + (curIdx + 1) + '의 헤더를 이전 그대로 되돌렸어요');
+});
+alignAllBtn.addEventListener('click', function(){
+  if (!state.items.length || state.output !== 'complete1') return;
+  var curIdx = currentPreviewItemIndex();
+  var v = curIdx >= 0 ? effectiveAlign(state.items[curIdx]) : curAlign();
+  state.align = v;
+  savePref(KEYS.align, v);
+  state.items.forEach(function(it){ it.align = v; });
+  refreshItemControls();
+  applyLayout();
+  toast('모든 문제를 ' + ALIGN_LABELS[v] + ' 정렬로 맞췄어요');
+});
+footDateToggle.addEventListener('click', function(){
+  state.footDate = !state.footDate;
+  footDateToggle.setAttribute('aria-checked', String(state.footDate));
+  savePref(KEYS.footDate, state.footDate ? '1' : '0');
+  syncOutputUI();
+  applyLayout();
+  toast(state.footDate ? '푸터에 생성 날짜를 표시해요' : '푸터 날짜를 숨겼어요');
+});
+punchTypeSeg.addEventListener('click', function(e){
+  var b = e.target.closest('button[data-punch]');
+  if (!b) return;
+  var v = b.dataset.punch;
+  if (v !== '2' && v !== '3') return;
+  if (state.punchType === v) return;
+  state.punchType = v;
+  savePref(KEYS.punchType, v);
+  syncOutputUI();
+  applyLayout();
+  toast(v === '2' ? '2공(80mm 간격) 가이드로 바꿨어요' : '3공(108mm 간격) 가이드로 바꿨어요');
+});
+spreadAllBtn.addEventListener('click', function(){
+  var n = 0;
+  state.items.forEach(function(it){ if (isLongProblem(it) && resolvedLayout(it) !== 'spread'){ it.layout = 'spread'; n++; } });
+  if (!n) return;
+  renderList();
+  applyLayout();
+  toast('긴 문제 ' + n + '개를 2쪽 펼침으로 바꿨어요');
+});
+
+/* ============================================================
+   Crop screen (iPhone Photos style) — full original + draggable box
+============================================================ */
+var cropUI = {
+  open:false, itemId:null, rot:0,
+  box:{ x:0, y:0, w:1, h:1 },
+  frame:{ x:0, y:0, w:1, h:1 },
+  canvas:null, drag:null
+};
+
+function uprightDims(it, rot){
+  var swapped = (rot % 180) !== 0;
+  return { w: swapped ? it.srcH : it.srcW, h: swapped ? it.srcW : it.srcH };
+}
+function clampBox(b){
+  var w = clamp(b.w, MIN_CROP, 1), h = clamp(b.h, MIN_CROP, 1);
+  var x = clamp(b.x, 0, 1 - w), y = clamp(b.y, 0, 1 - h);
+  return { x:x, y:y, w:w, h:h };
+}
+/* crop fractions of the (tilted) deskew canvas → box fractions of the clean upright original */
+function deskewToUprightBox(c, tiltDeg, d){
+  var phi = (tiltDeg || 0) * Math.PI / 180;
+  var cf = Math.cos(phi), sf = Math.sin(phi);
+  var Wd = d.w * Math.abs(cf) + d.h * Math.abs(sf);
+  var Hd = d.w * Math.abs(sf) + d.h * Math.abs(cf);
+  var cxU = d.w / 2, cyU = d.h / 2, cxD = Wd / 2, cyD = Hd / 2;
+  var xs = [c.l * Wd, c.l * Wd, (1 - c.r) * Wd, (1 - c.r) * Wd];
+  var ys = [c.t * Hd, (1 - c.b) * Hd, c.t * Hd, (1 - c.b) * Hd];
+  var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (var i = 0; i < 4; i++){
+    var dx = xs[i] - cxD, dy = ys[i] - cyD;
+    var xu = cxU + cf * dx + sf * dy;
+    var yu = cyU - sf * dx + cf * dy;
+    if (xu < minX) minX = xu; if (xu > maxX) maxX = xu;
+    if (yu < minY) minY = yu; if (yu > maxY) maxY = yu;
+  }
+  return clampBox({ x:minX / d.w, y:minY / d.h, w:(maxX - minX) / d.w, h:(maxY - minY) / d.h });
+}
+function itemBoxToUpright(it){
+  return deskewToUprightBox(it.crop, it.tilt, uprightDims(it, it.rot));
+}
+function boxToCropRecord(b){
+  var r4 = function(v){ return Math.round(v * 10000) / 10000; };
+  return { l:r4(b.x), t:r4(b.y), r:r4(1 - b.x - b.w), b:r4(1 - b.y - b.h) };
+}
+function applyCropToItem(it, rot, box){
+  it.rot = ((rot % 360) + 360) % 360;
+  it.tilt = 0;
+  it.manual = true;
+  it.crop = boxToCropRecord(box);
+}
+function drawModalImage(){
+  cropImg.width = cropUI.canvas.width;
+  cropImg.height = cropUI.canvas.height;
+  cropImg.getContext('2d').drawImage(cropUI.canvas, 0, 0);
+}
+function rebuildModalCanvas(){
+  var it = getItem(cropUI.itemId);
+  if (!it) return;
+  cropUI.canvas = makeCropCanvas(it.src, it.srcW, it.srcH, cropUI.rot, 0, FULL_CROP, 2000);
+  drawModalImage();
+}
+function layoutCropStage(){
+  if (!cropUI.open || !cropUI.canvas) return;
+  var sw = cropStage.clientWidth, sh = cropStage.clientHeight;
+  if (!sw || !sh) return;
+  var aspect = cropUI.canvas.width / cropUI.canvas.height;
+  var padX = 14, padY = 14;
+  var availW = Math.max(20, sw - padX * 2), availH = Math.max(20, sh - padY * 2);
+  var fw = Math.min(availW, availH * aspect);
+  var fh = fw / aspect;
+  cropUI.frame = { x:(sw - fw) / 2, y:(sh - fh) / 2, w:fw, h:fh };
+  cropFrame.style.left = cropUI.frame.x + 'px';
+  cropFrame.style.top = cropUI.frame.y + 'px';
+  cropFrame.style.width = cropUI.frame.w + 'px';
+  cropFrame.style.height = cropUI.frame.h + 'px';
+  renderCropBox();
+}
+function renderCropBox(){
+  var f = cropUI.frame, b = cropUI.box;
+  var x = clamp(Math.round(b.x * f.w), 0, Math.max(0, f.w - 1));
+  var y = clamp(Math.round(b.y * f.h), 0, Math.max(0, f.h - 1));
+  var w = clamp(Math.round(b.w * f.w), 1, Math.max(1, f.w - x));
+  var h = clamp(Math.round(b.h * f.h), 1, Math.max(1, f.h - y));
+  if (x + w > f.w) x = Math.max(0, f.w - w);
+  if (y + h > f.h) y = Math.max(0, f.h - h);
+  cropBox.style.left = x + 'px';
+  cropBox.style.top = y + 'px';
+  cropBox.style.width = w + 'px';
+  cropBox.style.height = h + 'px';
+  shadeT.style.left = '0px'; shadeT.style.top = '0px'; shadeT.style.width = '100%'; shadeT.style.height = y + 'px';
+  shadeB.style.left = '0px'; shadeB.style.top = (y + h) + 'px'; shadeB.style.width = '100%'; shadeB.style.height = Math.max(0, f.h - y - h) + 'px';
+  shadeL.style.left = '0px'; shadeL.style.top = y + 'px'; shadeL.style.width = x + 'px'; shadeL.style.height = h + 'px';
+  shadeR.style.left = (x + w) + 'px'; shadeR.style.top = y + 'px'; shadeR.style.width = Math.max(0, f.w - x - w) + 'px'; shadeR.style.height = h + 'px';
+}
+function updateCropTitle(){
+  var it = getItem(cropUI.itemId);
+  var idx = state.items.indexOf(it);
+  cropTitle.textContent = (idx >= 0 ? '문제 ' + (idx + 1) : '문제') + ' 자르기';
+}
+function syncBodyLock(){
+  document.body.style.overflow = !cropScreenEl.hidden ? 'hidden' : '';
+}
+function openCropModal(id){
+  var it = getItem(id);
+  if (!it) return;
+  cropUI.open = true;
+  cropUI.itemId = it.id;
+  cropUI.rot = it.rot;
+  cropUI.box = itemBoxToUpright(it);
+  cropUI.drag = null;
+  rebuildModalCanvas();
+  cropScreenEl.hidden = false;
+  if (toastEl.classList.contains('show')) toastEl.classList.add('on-dark');
+  syncBodyLock();
+  updateCropTitle();
+  layoutCropStage();
+  renderCropBox();
+}
+function closeCropModal(){
+  endCropDrag();
+  cropUI.open = false;
+  cropUI.itemId = null;
+  cropUI.canvas = null;
+  cropUI.drag = null;
+  cropScreenEl.hidden = true;
+  toastEl.classList.remove('on-dark');
+  syncBodyLock();
+}
+function cropPointerDown(e){
+  if (!cropUI.open) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  var handleEl = e.target.closest ? e.target.closest('.cropHandle') : null;
+  if (!handleEl && e.target !== cropBox) return;
+  e.preventDefault();
+  var b = cropUI.box;
+  cropUI.drag = {
+    handle: handleEl ? handleEl.dataset.handle : 'move',
+    pointerId: e.pointerId,
+    startX: e.clientX, startY: e.clientY,
+    box: { x:b.x, y:b.y, w:b.w, h:b.h }
+  };
+  var cap = handleEl || cropBox;
+  if (cap.setPointerCapture){ try { cap.setPointerCapture(e.pointerId); } catch (err) {} }
+  cropBox.classList.add('dragging');
+  window.addEventListener('pointermove', cropPointerMove, { passive:false });
+  window.addEventListener('pointerup', cropPointerUp);
+  window.addEventListener('pointercancel', cropPointerUp);
+}
+function cropPointerMove(e){
+  var d = cropUI.drag;
+  if (!d || e.pointerId !== d.pointerId) return;
+  e.preventDefault();
+  var f = cropUI.frame;
+  if (!f.w || !f.h) return;
+  var dx = (e.clientX - d.startX) / f.w, dy = (e.clientY - d.startY) / f.h;
+  var s = d.box, b;
+  if (d.handle === 'move'){
+    b = { x: clamp(s.x + dx, 0, 1 - s.w), y: clamp(s.y + dy, 0, 1 - s.h), w: s.w, h: s.h };
+  } else {
+    var left = s.x, top = s.y, right = s.x + s.w, bottom = s.y + s.h;
+    if (d.handle.indexOf('w') >= 0) left = clamp(s.x + dx, 0, right - MIN_CROP);
+    if (d.handle.indexOf('e') >= 0) right = clamp(right + dx, left + MIN_CROP, 1);
+    if (d.handle.indexOf('n') >= 0) top = clamp(s.y + dy, 0, bottom - MIN_CROP);
+    if (d.handle.indexOf('s') >= 0) bottom = clamp(bottom + dy, top + MIN_CROP, 1);
+    b = { x:left, y:top, w:right - left, h:bottom - top };
+  }
+  cropUI.box = clampBox(b);
+  renderCropBox();
+}
+function cropPointerUp(e){
+  var d = cropUI.drag;
+  if (!d) return;
+  if (e && e.pointerId != null && e.pointerId !== d.pointerId) return;
+  endCropDrag();
+}
+function endCropDrag(){
+  cropUI.drag = null;
+  cropBox.classList.remove('dragging');
+  window.removeEventListener('pointermove', cropPointerMove);
+  window.removeEventListener('pointerup', cropPointerUp);
+  window.removeEventListener('pointercancel', cropPointerUp);
+}
+cropBox.addEventListener('pointerdown', cropPointerDown);
+cropBox.addEventListener('contextmenu', function(e){ if (cropUI.open) e.preventDefault(); });
+
+cropCancelBtn.addEventListener('click', function(){ closeCropModal(); });
+
+cropRotateBtn.addEventListener('click', function(){
+  if (!cropUI.open) return;
+  var b = cropUI.box;
+  cropUI.rot = (cropUI.rot + 90) % 360;
+  cropUI.box = clampBox({ x:1 - b.y - b.h, y:b.x, w:b.h, h:b.w });
+  rebuildModalCanvas();
+  layoutCropStage();
+});
+
+cropAutoBtn.addEventListener('click', function(){
+  if (!cropUI.open) return;
+  var it = getItem(cropUI.itemId);
+  if (!it) return;
+  try {
+    var dims = uprightDims(it, cropUI.rot);
+    var up = makeCropCanvas(it.src, it.srcW, it.srcH, cropUI.rot, 0, FULL_CROP, 420);
+    var tilt = estimateTilt(up);
+    var desk = makeCropCanvas(it.src, it.srcW, it.srcH, cropUI.rot, tilt, FULL_CROP, 420);
+    var c = analyzeCrop(desk);
+    if (!c){ toast('자동으로 영역을 찾지 못했어요 · 손으로 맞춰 주세요'); return; }
+    cropUI.box = deskewToUprightBox(c, tilt, dims);
+    renderCropBox();
+    toast('자동으로 영역을 찾았어요');
+  } catch (err) {
+    toast('자동으로 영역을 찾지 못했어요 · 손으로 맞춰 주세요');
+  }
+});
+
+cropFullBtn.addEventListener('click', function(){
+  if (!cropUI.open) return;
+  cropUI.box = { x:0, y:0, w:1, h:1 };
+  renderCropBox();
+});
+
+cropAddMoreBtn.addEventListener('click', function(){
+  if (!cropUI.open) return;
+  var cur = getItem(cropUI.itemId);
+  if (!cur) return;
+  if (state.items.length >= MAX_ITEMS){ toast('문제는 ' + MAX_ITEMS + '개까지 넣을 수 있어요'); return; }
+  /* 1) 지금 영역을 현재 카드에 저장 */
+  applyCropToItem(cur, cropUI.rot, cropUI.box);
+  /* 2) 같은 원본 스크린샷으로 새 카드를 바로 뒤에 추가 */
+  var clone = createItem(cur.src, cur.srcW, cur.srcH, cur.label, cur.objectUrl);
+  clone.rot = cur.rot;
+  clone.tilt = 0;
+  clone.manual = true;
+  var b = cropUI.box, nb = { x:b.x, y:b.y, w:b.w, h:b.h };
+  if (b.x + b.w + b.w <= 1.0001) nb.x = b.x + b.w;          /* 바로 옆 영역(다음 문제)으로 옮겨 둠 */
+  else if (b.x - b.w >= -0.0001) nb.x = b.x - b.w;
+  clone.crop = boxToCropRecord(nb);
+  var idx = state.items.indexOf(cur);
+  state.items.splice(idx + 1, 0, clone);
+  cropUI.itemId = clone.id;
+  cropUI.box = nb;
+  updateCropTitle();
+  renderCropBox();
+  refreshCount();
+  renderList();
+  markDirty(cur);
+  markDirty(clone);
+  toast('문제 추가됨 · 다음 영역을 선택하세요');
+});
+
+cropDoneBtn.addEventListener('click', function(){
+  if (!cropUI.open) return;
+  var it = getItem(cropUI.itemId);
+  if (!it){ closeCropModal(); return; }
+  applyCropToItem(it, cropUI.rot, cropUI.box);
+  closeCropModal();
+  renderList();
+  refreshCount();
+  markDirty(it);
+  toast('문제를 잘랐어요');
+});
+
+/* ============================================================
+   Problem list actions
+============================================================ */
+itemListEl.addEventListener('click', function(e){
+  var btn = e.target.closest('button[data-act]');
+  if (!btn) return;
+  var art = btn.closest('.item');
+  if (!art) return;
+  var it = getItem(art.dataset.id);
+  if (!it) return;
+  var act = btn.dataset.act;
+  var idx = state.items.indexOf(it);
+
+  if (act === 'up' && idx > 0){
+    state.items[idx] = state.items[idx - 1];
+    state.items[idx - 1] = it;
+    renderList(); applyLayout();
+  } else if (act === 'down' && idx < state.items.length - 1){
+    state.items[idx] = state.items[idx + 1];
+    state.items[idx + 1] = it;
+    renderList(); applyLayout();
+  } else if (act === 'rot'){
+    it.rot = (it.rot + 90) % 360;
+    /* the crop rectangle turns with the photo: left/top/right/bottom cycle */
+    it.crop = { l: it.crop.b, t: it.crop.l, r: it.crop.t, b: it.crop.r };
+    renderList();
+    markDirty(it);
+  } else if (act === 'crop'){
+    openCropModal(it.id);
+  } else if (act === 'expand'){
+    it.expand = !it.expand;
+    btn.setAttribute('aria-pressed', String(it.expand));
+    applyLayout();
+  } else if (act === 'layout'){
+    var lm = btn.dataset.layout;
+    if (lm !== 'auto' && lm !== 'tb' && lm !== 'lr' && lm !== 'spread') return;
+    it.layout = lm;
+    renderList();
+    applyLayout();
+    toast(lm === 'auto' ? '자동 배치로 바꿨어요' : lm === 'tb' ? '상·하 배치로 바꿨어요' : lm === 'lr' ? '좌·우 배치로 바꿨어요' : '2쪽 펼침으로 바꿨어요');
+  } else if (act === 'itemAlign'){
+    var av = btn.dataset.align;
+    if (ALIGN_MODES.indexOf(av) < 0) return;
+    if (it.align === av) return;
+    it.align = av;
+    refreshItemControls();
+    applyLayout();
+    toast('문제 ' + (idx + 1) + ' 정렬을 ' + ALIGN_LABELS[av] + '으로 바꿨어요');
+  } else if (act === 'alignReset'){
+    if (it.align === null || it.align === undefined) return;
+    it.align = null;
+    refreshItemControls();
+    applyLayout();
+    toast('문제 ' + (idx + 1) + ' 정렬을 기본(' + ALIGN_LABELS[effectiveAlign(it)] + ')으로 되돌렸어요');
+  } else if (act === 'hdrToggle'){
+    hdrOpen[it.id] = !hdrOpen[it.id];
+    var wrap = btn.closest('.itemHeader');
+    if (wrap){
+      wrap.classList.toggle('open', !!hdrOpen[it.id]);
+      btn.setAttribute('aria-expanded', String(!!hdrOpen[it.id]));
+      var pan = wrap.querySelector('.hdrPanel');
+      if (pan) pan.hidden = !hdrOpen[it.id];
+      if (hdrOpen[it.id]){
+        /* 펼치면 지금 적용 중인 과목 칩이 가운데 보이도록 가로 스크롤만 맞춰 준다 */
+        var sc = wrap.querySelector('.hdrSubjScroll');
+        var onChip = sc && sc.querySelector('button[aria-pressed="true"]');
+        if (sc && onChip){
+          var r = onChip.getBoundingClientRect(), sr = sc.getBoundingClientRect();
+          sc.scrollLeft += (r.left + r.width / 2) - (sr.left + sr.width / 2);
+        }
+      }
+    }
+  } else if (act === 'hdrSubj'){
+    var sv = btn.dataset.subj === '__inherit__' ? null : (btn.dataset.subj || '');
+    if (sv === null && (it.subjectOverride === null || it.subjectOverride === undefined)) return;
+    if (sv !== null && it.subjectOverride === sv) return;
+    it.subjectOverride = sv;
+    refreshItemControls();
+    applyLayout();
+    if (sv === null) toast('문제 ' + (idx + 1) + '부터 과목 헤더를 위 헤더 그대로 따라요');
+    else if (sv === '') toast('문제 ' + (idx + 1) + '부터 과목을 빈칸으로 바꿨어요');
+    else toast('문제 ' + (idx + 1) + '부터 과목을 ' + sv + '(으)로 바꿨어요');
+  } else if (act === 'hdrReset'){
+    if (!headerOverridden(it)) return;
+    it.subjectOverride = null;
+    it.sourceOverride = null;
+    refreshItemControls();
+    applyLayout();
+    toast('문제 ' + (idx + 1) + '의 헤더를 위 헤더 그대로 되돌렸어요');
+  } else if (act === 'srcBlank'){
+    if (idx <= 0){
+      var it0b = state.items[0];
+      var hadOvr0 = !!(it0b && it0b.sourceOverride !== null && it0b.sourceOverride !== undefined);
+      if ((state.sourceName || '') === '' && !hadOvr0) return;
+      state.sourceName = '';
+      if (it0b) it0b.sourceOverride = null;
+      savePref(KEYS.sourceName, '');
+      refreshItemControls();
+      applyLayout();
+      toast('시험명·문제집을 빈칸으로 뒀어요 · 문제 1부터 뒤 전체에 적용돼요');
+    } else {
+      if (resolveHeader(idx).src === '') return;
+      it.sourceOverride = '';
+      refreshItemControls();
+      applyLayout();
+      toast('문제 ' + (idx + 1) + '부터 시험명·문제집을 빈칸으로 바꿨어요 · 앞 문제는 그대로예요');
+    }
+  } else if (act === 'del'){
+    state.items.splice(idx, 1);
+    if (cropUI.itemId === it.id) closeCropModal();
+    if (it.objectUrl){
+      var shared = state.items.some(function(x){ return x.objectUrl === it.objectUrl; });
+      if (!shared){ try { URL.revokeObjectURL(it.objectUrl); } catch (err) {} }
+    }
+    dirty.delete(it.id);
+    refreshCount();
+    renderList();
+    applyLayout();
+    toast('문제를 삭제했어요');
+  }
+});
+/* 문제별 헤더 입력 (시험명 · 문제집) */
+itemListEl.addEventListener('input', function(e){
+  var inp = e.target.closest ? e.target.closest('.hdrSourceInput') : null;
+  if (!inp) return;
+  var art = inp.closest('.item');
+  var it = art && getItem(art.dataset.id);
+  if (!it) return;
+  it.sourceOverride = inp.value.slice(0, 40);
+  refreshItemControls();
+  syncPreviewControls();
+  applyLayoutDebounced();
+});
+itemListEl.addEventListener('change', function(e){
+  var inp = e.target.closest ? e.target.closest('.hdrSourceInput') : null;
+  if (!inp) return;
+  var art = inp.closest('.item');
+  var it = art && getItem(art.dataset.id);
+  if (!it) return;
+  it.sourceOverride = inp.value.slice(0, 40);
+  refreshItemControls();
+  applyLayout();
+});
+
+document.addEventListener('keydown', function(e){
+  if (e.key !== 'Escape') return;
+  if (cropUI.open) closeCropModal();
+});
+
+/* ============================================================
+   Boot
+============================================================ */
+function syncControlsFromState(){
+  syncPills();
+  syncSubjectPills();
+  sourceInput.value = state.sourceName || '';
+  syncSeg();
+  contrastEl.value = String(state.contrast);
+  contrastOut.textContent = String(state.contrast);
+  setSliderFill(contrastEl);
+  cutToggle.setAttribute('aria-checked', String(state.cutlines));
+  reviewToggle.setAttribute('aria-checked', String(state.review));
+  syncOutputUI();
+}
+
+loadPrefs();
+buildPresetPills();
+buildSubjectPills();
+syncControlsFromState();
+refreshCount();
+renderList();
+applyLayout();
+
+/* debug hook for automated verification (not used by the UI) */
+window.__enfDebug = {
+  state: state,
+  getLayout: function(){ return layout; },
+  currentKey: currentKey,
+  ensurePdf: ensurePdf,
+  buildPagePng: buildPagePng,
+  analyzeCrop: analyzeCrop,
+  estimateTilt: estimateTilt,
+  makeCropCanvas: makeCropCanvas,
+  autoCropItem: autoCropItem,
+  applyLayout: applyLayout,
+  markAllDirty: markAllDirty,
+  makeSample78: makeSample78,
+  makeSample73: makeSample73,
+  openCropModal: openCropModal,
+  closeCropModal: closeCropModal,
+  cropUI: cropUI,
+  itemBoxToUpright: itemBoxToUpright,
+  applyCropToItem: applyCropToItem,
+  setOutputMode: setOutputMode,
+  isLongProblem: isLongProblem,
+  itemRatio: itemRatio,
+  resolvedLayout: resolvedLayout,
+  noteFrame: noteFrame,
+  currentPunchSide: currentPunchSide,
+  duplexActive: duplexActive,
+  complete1TbProblemH: complete1TbProblemH,
+  curAlign: curAlign,
+  effectiveAlign: effectiveAlign,
+  resolveHeader: resolveHeader,
+  currentPreviewItemIndex: currentPreviewItemIndex,
+  syncPreviewControls: syncPreviewControls,
+  headerOverridden: headerOverridden,
+  ALIGN_MODES: ALIGN_MODES,
+  TB_AREA_FRAC: TB_AREA_FRAC,
+  TB_IMG_MAX_H: TB_IMG_MAX_H
+};
+})();
+</script>
+</body>
+</html>
